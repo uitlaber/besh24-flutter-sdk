@@ -28,6 +28,8 @@ class SearchRepositoryImpl implements SearchRepository {
     int? priceMax,
     String? lang,
     String? sort,
+    int? brandLimit,
+    int? categoryLimit,
     Map<String, List<String>>? paramFilters,
   }) async {
     final res = await _remote.getSearch(
@@ -43,6 +45,8 @@ class SearchRepositoryImpl implements SearchRepository {
         'price_max': priceMax?.toString(),
         'lang': lang,
         'sort': sort,
+        'brand_limit': brandLimit?.toString(),
+        'category_limit': categoryLimit?.toString(),
       },
       paramFilters: paramFilters,
       multiParams: {

@@ -21,6 +21,8 @@ abstract interface class SearchRepository {
     int? priceMax,
     String? lang,
     String? sort,
+    int? brandLimit,
+    int? categoryLimit,
     Map<String, List<String>>? paramFilters,
   });
 

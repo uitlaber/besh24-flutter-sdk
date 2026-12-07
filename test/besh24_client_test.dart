@@ -609,6 +609,98 @@ void main() {
       expect(q['sort'], 'price_asc');
     });
 
+    group('search sortMode / facet limits', () {
+      Future<Map<String, String?>> q(
+        Future<void> Function(Besh24Client c) call,
+      ) async {
+        final (client, http, _) = await _client();
+        await call(client);
+        return http.requests
+            .lastWhere((r) => r.url.path == '/api/v1/search')
+            .query;
+      }
+
+      test('every SearchSort serializes to the API string', () async {
+        const expected = {
+          SearchSort.relevance: 'relevance',
+          SearchSort.priceAsc: 'price_asc',
+          SearchSort.priceDesc: 'price_desc',
+          SearchSort.newest: 'new',
+          SearchSort.discountDesc: 'discount_desc',
+          SearchSort.ratingDesc: 'rating_desc',
+          SearchSort.popular: 'popular',
+        };
+        expect(SearchSort.values.length, 7);
+        for (final e in expected.entries) {
+          final query = await q(
+            (c) => c.search('x', cityId: '3', sortMode: e.key),
+          );
+          expect(query['sort'], e.value);
+        }
+      });
+
+      test('sortMode wins over the raw sort string', () async {
+        final query = await q(
+          (c) => c.search(
+            'x',
+            cityId: '3',
+            sort: 'new',
+            sortMode: SearchSort.popular,
+          ),
+        );
+        expect(query['sort'], 'popular');
+      });
+
+      test('brandLimit/categoryLimit are sent, 0 included', () async {
+        final query = await q(
+          (c) => c.search('x', cityId: '3', brandLimit: 300, categoryLimit: 0),
+        );
+        expect(query['brand_limit'], '300');
+        expect(query['category_limit'], '0');
+      });
+
+      test('negative limits are dropped', () async {
+        final query = await q(
+          (c) => c.search('x', cityId: '3', brandLimit: -1, categoryLimit: -5),
+        );
+        expect(query.containsKey('brand_limit'), isFalse);
+        expect(query.containsKey('category_limit'), isFalse);
+      });
+
+      test('no new params = previous behaviour', () async {
+        final query = await q((c) => c.search('x', cityId: '3'));
+        expect(query.containsKey('sort'), isFalse);
+        expect(query.containsKey('brand_limit'), isFalse);
+        expect(query.containsKey('category_limit'), isFalse);
+      });
+
+      test('300 brand/category facets are not truncated client-side', () async {
+        final brands = List.generate(
+          300,
+          (i) => '{"value":"b$i","count":1}',
+        ).join(',');
+        final cats = List.generate(
+          300,
+          (i) => '{"id":"$i","value":"c$i","count":1}',
+        ).join(',');
+        final (client, _, _) = await _client(
+          overrides: {
+            '/api/v1/search': Ok(
+              Besh24HttpResponse(
+                statusCode: 200,
+                body: '{"items":[],"total":0,"page":1,"facets":'
+                    '{"brand":[$brands],"category":[$cats]}}',
+              ),
+            ),
+          },
+        );
+        final res = await client.search('x', cityId: '3', brandLimit: 300);
+        final v = (res as Ok<SearchResult>).value;
+        expect(v.brandFacets.length, 300);
+        expect(v.categoryFacets.length, 300);
+      });
+    });
+
     test('search sends an explicit lang override', () async {
       final (client, http, _) = await _client();
       await client.search('phone', cityId: '3', lang: 'kk');

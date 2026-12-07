@@ -146,7 +146,7 @@ await client.unregisterPushToken(fcmToken);
 | `setProfile(input)` | `POST /profile` | Remembers `user_id`/`city_id`. |
 | `recommend(blockCode, …)` | `GET /recommendations` | `blockCode` → `besh24_block_id`. `extended: true` inlines catalog fields (price, availability, stock, ...) in `products`. |
 | `recommendBatch(blocks, …)` | `POST /recommendations/batch` | N blocks in one round trip; results keyed by block code. |
-| `search(query, …)` | `GET /search` | `query` → `q`. Accepts `sort` (`relevance`/`price_asc`/`price_desc`/`new`) and `paramFilters` (product characteristic name → selected values) to narrow by facets from a prior `SearchResult.paramFacets`. |
+| `search(query, …)` | `GET /search` | `query` → `q`. Accepts typed `sortMode` (`SearchSort`: relevance, price_asc, price_desc, new, discount_desc, rating_desc, popular; the raw `sort` string still works), `brandLimit`/`categoryLimit` (facet list caps, ≤300) and `paramFilters` (product characteristic name → selected values) to narrow by facets from a prior `SearchResult.paramFacets`. |
 | `searchInstant(query, cityId)` | `GET /search/instant` | `city_id` mandatory. |
 | `subscribeRestock(input)` | `POST /subscriptions/restock` | Requires email or phone. |
 | `setLang(lang)` | — | Changes the runtime default `lang` (`ru`/`kk`) used by `search`/`searchInstant` when no per-call override is given. Unsupported values are ignored. |
