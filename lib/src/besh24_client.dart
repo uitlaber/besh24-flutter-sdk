@@ -25,6 +25,7 @@ import 'domain/entities/recommendation_batch.dart';
 import 'domain/entities/recommendation_result.dart';
 import 'domain/entities/restock_input.dart';
 import 'domain/entities/search_result.dart';
+import 'domain/entities/search_sort.dart';
 import 'domain/entities/track_event.dart';
 import 'domain/usecases/ensure_identity.dart';
 import 'domain/usecases/get_recommendations.dart';
@@ -687,7 +688,12 @@ class Besh24Client {
   // --- search ------------------------------------------------------------
 
   /// Full-page search for [query]. Degrades to an empty result on failure.
-  /// [sort] is one of `relevance` (default), `price_asc`, `price_desc`, `new`.
+  /// [sortMode] is the typed sort order ([SearchSort]: relevance, price_asc,
+  /// price_desc, new, discount_desc, rating_desc, popular); it takes
+  /// precedence over the raw string [sort]. [brandLimit]/[categoryLimit] cap
+  /// the number of brand/category facet entries returned (integers >= 0; the
+  /// server ceiling is 300); negative values are dropped. Omitted = server
+  /// defaults.
   ///
   /// [paramFilters] narrows by product characteristics, e.g.
   /// `{'Цвет': ['Белый', 'Чёрный']}` — values of one characteristic are
@@ -707,6 +713,9 @@ class Besh24Client {
     int? priceMax,
     String? lang,
     String? sort,
+    SearchSort? sortMode,
+    int? brandLimit,
+    int? categoryLimit,
     Map<String, List<String>>? paramFilters,
   }) {
     return _guard<SearchResult>(
@@ -728,13 +737,17 @@ class Besh24Client {
           priceMin: priceMin,
           priceMax: priceMax,
           lang: lang ?? this.lang,
-          sort: sort,
+          sort: sortMode?.wire ?? sort,
+          brandLimit: _limit(brandLimit),
+          categoryLimit: _limit(categoryLimit),
           paramFilters: paramFilters,
         );
       },
       onError: () => const Ok(SearchResult(items: [], total: 0)),
     );
   }
+
+  static int? _limit(int? v) => (v == null || v < 0) ? null : v;
 
   /// Instant autocomplete for [query]. [cityId] is mandatory on the wire and
   /// defaults to the configured city. Degrades to an empty list on failure.

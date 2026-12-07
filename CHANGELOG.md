@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.12.0 — 2026-12-07
+
+### Added
+- `search`: typed `sortMode` (`SearchSort` enum: relevance, price_asc,
+  price_desc, new, discount_desc, rating_desc, popular). It takes precedence
+  over the raw string `sort`, which keeps working.
+- `search`: `brandLimit` / `categoryLimit` (integers >= 0, server ceiling
+  300) cap the brand/category facet lists; negative values are dropped.
+  Omitted parameters leave the request unchanged. Facet lists are never
+  truncated on the client.
+
 ## 0.11.0 — 2026-10-20
 
 ### Added

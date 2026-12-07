@@ -46,6 +46,7 @@ export 'src/domain/entities/recommendation_result.dart'
     show RecommendationResult, RecommendationEnrichedItem;
 export 'src/domain/entities/recommendation_batch.dart'
     show RecommendationBlockRequest, RecommendationBatchResult;
+export 'src/domain/entities/search_sort.dart' show SearchSort;
 export 'src/domain/entities/search_result.dart'
     show
         SearchResult,

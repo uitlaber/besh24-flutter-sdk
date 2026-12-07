@@ -27,6 +27,8 @@ class SearchUsecase {
     int? priceMax,
     String? lang,
     String? sort,
+    int? brandLimit,
+    int? categoryLimit,
     Map<String, List<String>>? paramFilters,
   }) {
     return _repository.search(
@@ -45,6 +47,8 @@ class SearchUsecase {
       priceMax: priceMax,
       lang: lang,
       sort: sort,
+      brandLimit: brandLimit,
+      categoryLimit: categoryLimit,
       paramFilters: paramFilters,
     );
   }
