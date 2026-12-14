@@ -25,6 +25,12 @@ final class NetworkError extends Besh24Error {
   final Object? cause;
 }
 
+/// The configured request deadline elapsed.
+final class RequestTimeoutError extends NetworkError {
+  /// Creates a timeout error.
+  const RequestTimeoutError(super.message, {super.cause});
+}
+
 /// The server returned a non-2xx status code.
 final class ApiError extends Besh24Error {
   /// Creates an API error for a non-2xx [statusCode].

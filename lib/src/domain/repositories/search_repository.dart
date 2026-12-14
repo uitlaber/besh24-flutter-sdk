@@ -27,7 +27,7 @@ abstract interface class SearchRepository {
   });
 
   /// Instant autocomplete. [cityId] is mandatory on the wire.
-  Future<Result<List<InstantSearchItem>>> instant({
+  Future<Result<InstantSearchResult>> instant({
     required String query,
     required String cityId,
     required String source,

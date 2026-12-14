@@ -69,7 +69,7 @@ class SearchRepositoryImpl implements SearchRepository {
   }
 
   @override
-  Future<Result<List<InstantSearchItem>>> instant({
+  Future<Result<InstantSearchResult>> instant({
     required String query,
     required String cityId,
     required String source,
@@ -78,7 +78,7 @@ class SearchRepositoryImpl implements SearchRepository {
     int? limit,
     String? lang,
   }) async {
-    final res = await _remote.getInstant({
+    return _remote.getInstant({
       'q': query,
       'city_id': cityId,
       'source': source,
@@ -87,8 +87,5 @@ class SearchRepositoryImpl implements SearchRepository {
       'limit': limit?.toString(),
       'lang': lang,
     });
-    return res.map(
-      (list) => list.map((m) => m.toEntity()).toList(growable: false),
-    );
   }
 }

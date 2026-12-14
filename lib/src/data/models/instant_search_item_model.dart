@@ -12,9 +12,13 @@ class InstantSearchItemModel {
     required this.id,
     required this.name,
     required this.price,
+    this.fields = const {},
     this.image,
     this.url,
   });
+
+  /// Complete product payload.
+  final Map<String, Object?> fields;
 
   /// Product id.
   final String id;
@@ -34,6 +38,7 @@ class InstantSearchItemModel {
   /// Parses one `products[]` entry. Accepts both `image_url` and `image`.
   factory InstantSearchItemModel.fromJson(Map<String, Object?> json) =>
       InstantSearchItemModel(
+        fields: Map.unmodifiable(json),
         id: (json['id'] ?? '').toString(),
         name: (json['name'] ?? '').toString(),
         price: asNum(json['price']),
@@ -43,6 +48,7 @@ class InstantSearchItemModel {
 
   /// Maps to a domain [InstantSearchItem].
   InstantSearchItem toEntity() => InstantSearchItem(
+        fields: fields,
         id: id,
         name: name,
         price: price,

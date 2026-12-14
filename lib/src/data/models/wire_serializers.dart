@@ -28,6 +28,8 @@ class WireSerializers {
   /// `POST /api/v1/profile` body.
   static Map<String, Object?> profile(Identity identity, ProfileInput p) => {
         'anonymous_id': identity.anonymousId,
+        if (p.identityToken?.isNotEmpty == true)
+          'identity': {'token': p.identityToken},
         if (p.userId != null && p.userId!.isNotEmpty) 'user_id': p.userId,
         if (p.email != null && p.email!.isNotEmpty) 'email': p.email,
         if (p.phone != null && p.phone!.isNotEmpty) 'phone': p.phone,

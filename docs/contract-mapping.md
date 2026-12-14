@@ -146,10 +146,7 @@ supported discovery loop; there is no separate facet-listing endpoint.
 
 ## Instant search — `GET /search/instant`
 
-`searchInstant(query, cityId)` → `{products:[{id,name,price,image_url,url}], …}`.
-The SDK reads the **`products`** array (rich cards) and normalizes each into an
-`InstantSearchItem` (`image_url` → `image`). There is no DOM overlay on mobile,
-so — unlike the web shim — the SDK parses the product list directly.
+The SDK exposes `products`, `categories`, `queries` and optional server `brands` (an empty list when absent). Each product exposes the complete wire card in `fields` and shortcuts for common fields such as `image` (`image_url`).
 
 | Query | Source |
 | --- | --- |

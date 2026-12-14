@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.13.0 — 2026-12-14
+
+### Breaking
+
+- `recommend`, `recommendBatch`, `search` and `searchInstant` return `Err` for transport, timeout, HTTP and response decoding failures. A successful empty result remains `Ok`.
+- `searchInstant` returns `Result<InstantSearchResult>`. Read the former product list from `products`. Categories, query suggestions, brands and response metadata are also available.
+
+```dart
+switch (await client.searchInstant(query)) {
+  case Ok(:final value):
+    renderSuggestions(value.products, value.categories, value.queries, value.brands);
+  case Err(:final error):
+    showFallback(error);
+}
+```
+
+### Added
+
+- `ProfileInput.identityToken` forwards the merchant-issued signed user ID in the profile request.
+
 ## 0.12.0 — 2026-12-07
 
 ### Added

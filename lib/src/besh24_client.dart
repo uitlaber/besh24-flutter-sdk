@@ -61,8 +61,7 @@ import 'domain/usecases/unregister_push_token.dart';
 ///  * [track] / [setProfile] / [subscribeRestock] return an `Err` [Result] and
 ///    log via the injected [Besh24Logger] (fire-and-forget: the caller need not
 ///    await, and nothing propagates to the host app).
-///  * [recommend] / [search] / [searchInstant] return an `Ok` with an **empty**
-///    result, so UI code that ignores errors still renders safely.
+///  * Read methods return typed errors and preserve successful empty results.
 ///
 /// The only exception a public method throws is a [StateError] when called
 /// before [init] — a programming error, not a runtime failure.
@@ -608,7 +607,7 @@ class Besh24Client {
   // --- recommendations ---------------------------------------------------
 
   /// Fetches a recommendation block by [blockCode] (sent as `besh24_block_id`).
-  /// Degrades to an empty result on any failure.
+  /// Returns an [Err] on failure.
   ///
   /// An empty [RecommendationResult.itemIds] in a successful (`Ok`) result is
   /// normal — a block can legitimately have no candidates; it does not mean
@@ -648,15 +647,12 @@ class Besh24Client {
           extended: extended,
         );
       },
-      onError: () => const Ok(
-        RecommendationResult(itemIds: [], requestId: ''),
-      ),
     );
   }
 
   /// Resolves [blocks] in one round trip instead of N calls to [recommend] —
   /// e.g. rendering a page with several recommendation widgets at once.
-  /// Degrades to an empty batch (no blocks) on any failure. [extended]
+  /// Returns an [Err] on failure. [extended]
   /// applies to every block in the batch.
   ///
   /// As with [recommend], an empty or short `itemIds` list on any block is
@@ -679,15 +675,12 @@ class Besh24Client {
           extended: extended,
         );
       },
-      onError: () => const Ok(
-        RecommendationBatchResult(requestId: '', blocks: {}),
-      ),
     );
   }
 
   // --- search ------------------------------------------------------------
 
-  /// Full-page search for [query]. Degrades to an empty result on failure.
+  /// Full-page search for [query]. Returns an [Err] on failure.
   /// [sortMode] is the typed sort order ([SearchSort]: relevance, price_asc,
   /// price_desc, new, discount_desc, rating_desc, popular); it takes
   /// precedence over the raw string [sort]. [brandLimit]/[categoryLimit] cap
@@ -743,21 +736,20 @@ class Besh24Client {
           paramFilters: paramFilters,
         );
       },
-      onError: () => const Ok(SearchResult(items: [], total: 0)),
     );
   }
 
   static int? _limit(int? v) => (v == null || v < 0) ? null : v;
 
   /// Instant autocomplete for [query]. [cityId] is mandatory on the wire and
-  /// defaults to the configured city. Degrades to an empty list on failure.
-  Future<Result<List<InstantSearchItem>>> searchInstant(
+  /// defaults to the configured city. Returns an [Err] on failure.
+  Future<Result<InstantSearchResult>> searchInstant(
     String query, {
     String? cityId,
     int? limit,
     String? lang,
   }) {
-    return _guard<List<InstantSearchItem>>(
+    return _guard<InstantSearchResult>(
       'searchInstant',
       () async {
         final id = await ensureIdentity();
@@ -771,7 +763,6 @@ class Besh24Client {
           lang: lang ?? this.lang,
         );
       },
-      onError: () => const Ok<List<InstantSearchItem>>([]),
     );
   }
 
@@ -821,25 +812,20 @@ class Besh24Client {
 
   // --- internals ---------------------------------------------------------
 
-  /// Runs [run], catching any leaked exception at the facade boundary. On an
-  /// `Err` result or a thrown exception it logs and, when [onError] is given,
-  /// returns that safe fallback (used by recommend/search to degrade to empty).
+  /// Logs failures and preserves typed errors.
   Future<Result<T>> _guard<T>(
     String op,
-    Future<Result<T>> Function() run, {
-    Result<T> Function()? onError,
-  }) async {
+    Future<Result<T>> Function() run,
+  ) async {
     _assertInitialized();
     try {
       final result = await run();
       if (result.isErr) {
         _logger.warn('$op failed: ${result.errorOrNull}');
-        if (onError != null) return onError();
       }
       return result;
     } catch (e) {
       _logger.warn('$op threw unexpectedly', e);
-      if (onError != null) return onError();
       return Err(NetworkError('$op failed', cause: e));
     }
   }

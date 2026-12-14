@@ -23,6 +23,7 @@ export 'src/core/result.dart'
         Besh24Error,
         NetworkError,
         ApiError,
+        RequestTimeoutError,
         SerializationError,
         StorageError,
         ValidationError;
@@ -55,7 +56,7 @@ export 'src/domain/entities/search_result.dart'
         SearchCategoryFacet,
         SearchPriceRangeBucket,
         SearchParamFacet;
-export 'src/domain/entities/instant_search_item.dart' show InstantSearchItem;
+export 'src/domain/entities/instant_search_item.dart';
 export 'src/domain/entities/profile_input.dart' show ProfileInput, Gender;
 export 'src/domain/entities/restock_input.dart' show RestockInput;
 export 'src/domain/entities/push_token_input.dart' show PushTokenInput;

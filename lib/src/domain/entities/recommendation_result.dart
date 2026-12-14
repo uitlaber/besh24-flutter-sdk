@@ -79,10 +79,7 @@ class RecommendationEnrichedItem {
 /// instead of making a second lookup call.
 ///
 /// An empty [itemIds] is a normal, valid response (e.g. no candidates matched
-/// the block's rules) — it is not distinguishable from a degraded/error
-/// result at this layer; callers that need to tell the two apart should
-/// inspect the [Result] returned by [Besh24Client.recommend] rather than the
-/// emptiness of this list.
+/// the block's rules). Failures return an Err.
 class RecommendationResult {
   /// Creates a recommendation result.
   const RecommendationResult({

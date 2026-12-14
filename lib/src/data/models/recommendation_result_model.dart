@@ -172,9 +172,12 @@ class RecommendationResultModel {
 
   /// `items` may hold strings or numbers — both are coerced to strings,
   /// matching the catalog's mixed id typing.
-  static List<String> _parseItemIds(Object? raw) => raw is List
-      ? raw.map((e) => e.toString()).toList(growable: false)
-      : const <String>[];
+  static List<String> _parseItemIds(Object? raw) {
+    if (raw is! List<Object?> || raw.any((id) => id is! String && id is! num)) {
+      throw const FormatException('expected an array of product ids');
+    }
+    return raw.map((id) => id.toString()).toList(growable: false);
+  }
 
   static Map<String, RecommendationEnrichedItemModel>? _parseProducts(
     Object? raw,
@@ -222,16 +225,16 @@ class RecommendationsBatchResultModel {
     final requestId = (json['request_id'] ?? '').toString();
     final rawBlocks = json['blocks'];
     final blocks = <String, RecommendationResultModel>{};
-    if (rawBlocks is Map) {
-      rawBlocks.forEach((key, value) {
-        if (value is Map) {
-          blocks[key.toString()] = RecommendationResultModel.fromBatchBlockJson(
-            value.cast<String, Object?>(),
-            requestId,
-          );
-        }
-      });
+    if (rawBlocks is! Map) {
+      throw const FormatException("expected blocks object");
     }
+    rawBlocks.forEach((key, value) {
+      if (value is! Map) throw const FormatException("expected block object");
+      blocks[key.toString()] = RecommendationResultModel.fromBatchBlockJson(
+        value.cast<String, Object?>(),
+        requestId,
+      );
+    });
     return RecommendationsBatchResultModel(
       requestId: requestId,
       blocks: blocks,

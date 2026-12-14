@@ -8,8 +8,7 @@ search behave identically across web and app.
 - **Identity handled for you** — bootstraps and persists the anonymous id via
   `shared_preferences`, rotates the session after idle, and stamps every event.
 - **Resilient by design** — no public method throws for a server/transport
-  failure; calls return a `Result`, and recommend/search degrade to empty
-  results so the UI never breaks.
+  failure. Read methods return a typed error through `Result`.
 - **Clean architecture** — domain / data / core layers, dependencies pointing
   inward, everything injectable and testable.
 
@@ -220,15 +219,13 @@ Every call returns a `Result<T>` (`Ok` / `Err`). Failures are values:
 final res = await client.recommend('popular');
 switch (res) {
   case Ok(:final value):
-    render(value.itemIds); // empty list on a degraded call
+    render(value.itemIds); // A successful response may contain zero matches.
   case Err(:final error):
-    // recommend/search never reach here — they degrade to Ok(empty).
+    showFallback(error);
 }
 ```
 
-`track`, `setProfile` and `subscribeRestock` return `Err` on failure (and log via
-the injected `Besh24Logger`); `recommend`, `search` and `searchInstant` return an
-`Ok` with an empty result. Nothing propagates to the host app.
+Use `instant.valueOrNull?.products`, `.categories`, `.queries` and `.brands` for autocomplete. Pass a server-issued signed identity to `setProfile(ProfileInput(identityToken: token))`.
 
 ## Development
 

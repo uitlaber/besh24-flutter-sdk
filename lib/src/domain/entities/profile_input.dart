@@ -23,6 +23,7 @@ class ProfileInput {
   /// Creates a profile input.
   const ProfileInput({
     this.userId,
+    this.identityToken,
     this.email,
     this.phone,
     this.birthday,
@@ -32,6 +33,9 @@ class ProfileInput {
 
   /// Authenticated user id (promotes the guest profile).
   final String? userId;
+
+  /// Opaque user identity token signed by the merchant server.
+  final String? identityToken;
 
   /// Email contact.
   final String? email;
