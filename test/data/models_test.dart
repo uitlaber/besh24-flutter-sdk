@@ -29,10 +29,11 @@ void main() {
       expect(model.requestId, 'req-1');
     });
 
-    test('defaults to an empty list for a missing items key', () {
-      final model = RecommendationResultModel.fromJson(const {});
-      expect(model.itemIds, isEmpty);
-      expect(model.requestId, '');
+    test('rejects missing items', () {
+      expect(
+        () => RecommendationResultModel.fromJson(const {}),
+        throwsFormatException,
+      );
     });
 
     test('title/url are absent when not present on the wire', () {
@@ -127,10 +128,11 @@ void main() {
       expect(entity.blocks['basket']!.products!['3']!.name, 'X');
     });
 
-    test('defaults to empty blocks for a missing blocks key', () {
-      final model = RecommendationsBatchResultModel.fromJson(const {});
-      expect(model.blocks, isEmpty);
-      expect(model.requestId, '');
+    test('rejects missing blocks', () {
+      expect(
+        () => RecommendationsBatchResultModel.fromJson(const {}),
+        throwsFormatException,
+      );
     });
   });
 

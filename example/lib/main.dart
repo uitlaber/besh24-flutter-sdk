@@ -82,7 +82,7 @@ class _HomePageState extends State<_HomePage> {
 
   Future<void> _instant() async {
     final res = await _client.searchInstant('теле');
-    _append('instant → ${res.valueOrNull?.length ?? 0} suggestions');
+    _append('instant → ${res.valueOrNull?.products.length ?? 0} suggestions');
   }
 
   Future<void> _subscribe() async {

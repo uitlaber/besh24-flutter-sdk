@@ -12,7 +12,7 @@ class SearchInstant {
   final SearchRepository _repository;
 
   /// Autocompletes [query] for [identity] in [cityId] (city is mandatory).
-  Future<Result<List<InstantSearchItem>>> call({
+  Future<Result<InstantSearchResult>> call({
     required String query,
     required Identity identity,
     required String cityId,

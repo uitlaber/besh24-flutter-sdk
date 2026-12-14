@@ -140,7 +140,8 @@ void main() {
         responder: (_) => const Ok(
           Besh24HttpResponse(
             statusCode: 200,
-            body: '{"products":[{"id":"1","name":"A","price":10,'
+            body:
+                '{"search_query":"ph","search_query_original":"ph","products_total":1,"categories":[{"id":"c","name":"Phones","url":"/c","url_handle":"c","count":1}],"queries":[{"name":"phone","url":"/q","url_handle":"q","score":2}],"brands":[{"name":"A","url":"/a","url_handle":"a","count":1}],"products":[{"id":"1","name":"A","price":10,'
                 '"image_url":"i","url":"u"}]}',
           ),
         ),
@@ -148,7 +149,11 @@ void main() {
 
       final res = await _ds(http).getInstant({'q': 'x', 'city_id': '1'});
 
-      final items = (res as Ok).value;
+      final instant = res.valueOrNull!;
+      expect(instant.categories.single.id, 'c');
+      expect(instant.queries.single.score, 2);
+      expect(instant.brands.single.name, 'A');
+      final items = instant.products;
       expect(items.length, 1);
       expect(items.first.image, 'i');
     });

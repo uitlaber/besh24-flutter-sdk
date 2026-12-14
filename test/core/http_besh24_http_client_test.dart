@@ -43,7 +43,7 @@ void main() {
       expect((res as Err).error, isA<NetworkError>());
     });
 
-    test('maps a timeout to NetworkError', () async {
+    test('maps a timeout to RequestTimeoutError', () async {
       final mock = MockClient((req) async {
         await Future<void>.delayed(const Duration(seconds: 5));
         return http.Response('{}', 200);
@@ -56,7 +56,7 @@ void main() {
       final res = await client.get(Uri.parse('https://x.test/x'));
 
       expect(res, isA<Err<Besh24HttpResponse>>());
-      expect((res as Err).error, isA<NetworkError>());
+      expect((res as Err).error, isA<RequestTimeoutError>());
     });
   });
 }

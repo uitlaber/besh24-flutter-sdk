@@ -5,6 +5,7 @@ import '../../core/http/besh24_http_client.dart';
 import '../../core/logger.dart';
 import '../../core/result.dart';
 import '../models/identity_model.dart';
+import '../../domain/entities/instant_search_item.dart';
 import '../models/instant_search_item_model.dart';
 import '../models/recommendation_result_model.dart';
 import '../models/search_result_model.dart';
@@ -135,19 +136,66 @@ class Besh24RemoteDataSource {
     return _decode(res, (json) => SearchResultModel.fromJson(json));
   }
 
-  /// `GET /search/instant`. Reads the `products` array.
-  Future<Result<List<InstantSearchItemModel>>> getInstant(
+  /// `GET /search/instant`. Reads all structured autocomplete sections.
+  Future<Result<InstantSearchResult>> getInstant(
     Map<String, String?> params,
   ) async {
     final res = await _http.get(
       _uri('/search/instant', params),
       headers: _headers(),
     );
-    return _decodeList(
-      res,
-      'products',
-      (json) => InstantSearchItemModel.fromJson(json),
-    );
+    return _decode(res, (json) {
+      List<T> section<T>(String key, T Function(Map<String, Object?>) parse) =>
+          (json[key] as List<Object?>)
+              .cast<Map<String, Object?>>()
+              .map(parse)
+              .toList(growable: false);
+      return InstantSearchResult(
+        products: section(
+          'products',
+          (row) => InstantSearchItemModel.fromJson(row).toEntity(),
+        ),
+        categories: section(
+          'categories',
+          (row) => InstantCategory(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            parent: row['parent'] as String?,
+            url: row['url'] as String,
+            urlHandle: row['url_handle'] as String,
+            count: row['count'] as int,
+          ),
+        ),
+        queries: section(
+          'queries',
+          (row) => InstantQuery(
+            name: row['name'] as String,
+            url: row['url'] as String,
+            urlHandle: row['url_handle'] as String,
+            score: row['score'] as num,
+          ),
+        ),
+        brands: json.containsKey('brands')
+            ? section(
+                'brands',
+                (row) => InstantBrand(
+                  name: row['name'] as String,
+                  url: row['url'] as String,
+                  urlHandle: row['url_handle'] as String,
+                  count: row['count'] as int,
+                ),
+              )
+            : const [],
+        searchQuery: json['search_query'] as String,
+        searchQueryOriginal: json['search_query_original'] as String,
+        productsTotal: json['products_total'] as int,
+        productsSource: json['products_source'] as String?,
+        redirectUrl:
+            (json['redirect'] as Map<String, Object?>?)?['url'] as String?,
+        locations: json['locations'] as List<Object?>? ?? const [],
+        collections: json['collections'] as List<Object?>? ?? const [],
+      );
+    });
   }
 
   // --- internals ---------------------------------------------------------
@@ -222,36 +270,6 @@ class Besh24RemoteDataSource {
           return Ok(build(decoded.cast<String, Object?>()));
         } catch (e) {
           _logger.warn('failed to decode response', e);
-          return Err(SerializationError('failed to decode response', cause: e));
-        }
-      case Err<Besh24HttpResponse>(:final error):
-        return Err(error);
-    }
-  }
-
-  Result<List<T>> _decodeList<T>(
-    Result<Besh24HttpResponse> res,
-    String key,
-    T Function(Map<String, Object?> json) build,
-  ) {
-    switch (res) {
-      case Ok<Besh24HttpResponse>(:final value):
-        if (!value.isOk) return Err(_apiError(value));
-        try {
-          final decoded = jsonDecode(value.body);
-          if (decoded is! Map) {
-            return const Err(SerializationError('expected a JSON object'));
-          }
-          final raw = decoded[key];
-          final list = raw is List
-              ? raw
-                  .whereType<Map<String, dynamic>>()
-                  .map((e) => build(e.cast<String, Object?>()))
-                  .toList(growable: false)
-              : <T>[];
-          return Ok(list);
-        } catch (e) {
-          _logger.warn('failed to decode list response', e);
           return Err(SerializationError('failed to decode response', cause: e));
         }
       case Err<Besh24HttpResponse>(:final error):

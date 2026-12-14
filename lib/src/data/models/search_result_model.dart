@@ -176,13 +176,10 @@ class SearchResultModel {
 
   /// Parses the response body.
   factory SearchResultModel.fromJson(Map<String, Object?> json) {
-    final rawItems = json['items'];
-    final items = rawItems is List
-        ? rawItems
-            .whereType<Map<String, dynamic>>()
-            .map((e) => SearchProductModel.fromJson(e.cast<String, Object?>()))
-            .toList(growable: false)
-        : const <SearchProductModel>[];
+    final items = (json['items'] as List<Object?>)
+        .cast<Map<String, Object?>>()
+        .map(SearchProductModel.fromJson)
+        .toList(growable: false);
     final rawFacets = json['facets'];
     final facets = rawFacets is Map
         ? rawFacets.cast<String, Object?>()

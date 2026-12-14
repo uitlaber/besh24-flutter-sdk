@@ -21,7 +21,7 @@ Result<Besh24HttpResponse> _route(
     '/api/v1/search' =>
       '{"items":[{"id":"1","name":"A","price":10}],"total":1,"page":1}',
     '/api/v1/search/instant' =>
-      '{"products":[{"id":"1","name":"A","price":10,"image_url":"i"}]}',
+      '{"search_query":"ph","search_query_original":"ph","products_total":1,"categories":[{"id":"c","name":"Phones","url":"/c","url_handle":"c","count":1}],"queries":[{"name":"phone","url":"/q","url_handle":"q","score":2}],"brands":[{"name":"A","url":"/a","url_handle":"a","count":1}],"products":[{"id":"1","name":"A","price":10,"image_url":"i"}]}',
     _ => '{}',
   };
   final status = switch (path) {
@@ -570,7 +570,7 @@ void main() {
       expect(value.blocks['popular']!.requestId, 'req-batch');
     });
 
-    test('recommendBatch degrades to an empty batch on a 500', () async {
+    test('recommendBatch returns HTTP status on a 500', () async {
       final (client, _, _) = await _client(
         overrides: {
           '/api/v1/recommendations/batch':
@@ -581,7 +581,7 @@ void main() {
         const [RecommendationBlockRequest(blockCode: 'popular')],
         cityId: '2',
       );
-      expect((res as Ok).value.blocks, isEmpty);
+      expect((res.errorOrNull as ApiError).statusCode, 500);
     });
 
     test('search sends q + source and parses items/total', () async {
@@ -748,7 +748,11 @@ void main() {
           .query;
       expect(q['city_id'], '9');
       expect(q['q'], 'ph');
-      final items = (res as Ok).value;
+      final instant = res.valueOrNull!;
+      expect(instant.categories.single.id, 'c');
+      expect(instant.queries.single.score, 2);
+      expect(instant.brands.single.name, 'A');
+      final items = instant.products;
       expect(items.single.image, 'i');
     });
   });
@@ -757,12 +761,18 @@ void main() {
     test('setProfile maps gender and remembers user/city', () async {
       final (client, http, _) = await _client();
       await client.setProfile(
-        const ProfileInput(userId: 'u-5', gender: Gender.male, cityId: '4'),
+        const ProfileInput(
+          identityToken: 'u%2E5.123.k.sig',
+          userId: 'u-5',
+          gender: Gender.male,
+          cityId: '4',
+        ),
       );
 
       final body = _lastPostBody(http, '/api/v1/profile');
       expect(body['anonymous_id'], 'srv-anon');
       expect(body['user_id'], 'u-5');
+      expect(body['identity'], {'token': 'u%2E5.123.k.sig'});
       expect(body['gender'], 'male');
 
       // Remembered user/city are applied to subsequent events.
@@ -870,7 +880,7 @@ void main() {
       expect(res, isA<Err<void>>());
     });
 
-    test('recommend degrades to an empty result on a 500', () async {
+    test('recommend returns HTTP status on a 500', () async {
       final (client, _, _) = await _client(
         overrides: {
           '/api/v1/recommendations':
@@ -878,10 +888,21 @@ void main() {
         },
       );
       final res = await client.recommend('popular');
-      expect((res as Ok).value.itemIds, isEmpty);
+      expect((res.errorOrNull as ApiError).statusCode, 500);
     });
 
-    test('search degrades to an empty result on malformed JSON', () async {
+    test('empty 200 search is successful', () async {
+      final (client, _, _) = await _client(
+        overrides: {
+          '/api/v1/search': const Ok(
+            Besh24HttpResponse(statusCode: 200, body: '{"items":[],"total":0}'),
+          ),
+        },
+      );
+      final res = await client.search('x');
+      expect(res.valueOrNull!.items, isEmpty);
+    });
+    test('search returns a parse error on malformed JSON', () async {
       final (client, _, _) = await _client(
         overrides: {
           '/api/v1/search':
@@ -889,19 +910,17 @@ void main() {
         },
       );
       final res = await client.search('x');
-      final value = (res as Ok).value;
-      expect(value.items, isEmpty);
-      expect(value.total, 0);
+      expect(res.errorOrNull, isA<SerializationError>());
     });
 
-    test('searchInstant degrades to an empty list on failure', () async {
+    test('searchInstant preserves network errors', () async {
       final (client, _, _) = await _client(
         overrides: {
           '/api/v1/search/instant': const Err(NetworkError('down')),
         },
       );
       final res = await client.searchInstant('x', cityId: '1');
-      expect((res as Ok).value, isEmpty);
+      expect(res.errorOrNull, isA<NetworkError>());
     });
   });
 }

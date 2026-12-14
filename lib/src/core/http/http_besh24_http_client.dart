@@ -62,7 +62,7 @@ class HttpBesh24HttpClient implements Besh24HttpClient {
         ),
       );
     } on TimeoutException catch (e) {
-      return Err(NetworkError('request timed out', cause: e));
+      return Err(RequestTimeoutError('request timed out', cause: e));
     } catch (e) {
       return Err(NetworkError('http request failed', cause: e));
     }
