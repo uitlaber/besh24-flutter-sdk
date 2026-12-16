@@ -139,6 +139,7 @@ class SearchResultModel {
     this.priceMedian,
     required this.priceRanges,
     required this.paramFacets,
+    this.redirectUrl,
   });
 
   /// Matched products.
@@ -174,6 +175,9 @@ class SearchResultModel {
   /// Parsed `facets.params`.
   final List<SearchParamFacet> paramFacets;
 
+  /// Parsed `redirect.url`.
+  final String? redirectUrl;
+
   /// Parses the response body.
   factory SearchResultModel.fromJson(Map<String, Object?> json) {
     final items = (json['items'] as List<Object?>)
@@ -191,6 +195,8 @@ class SearchResultModel {
       if (priceRange['min'] != null) priceRangeMin = asNum(priceRange['min']);
       if (priceRange['max'] != null) priceRangeMax = asNum(priceRange['max']);
     }
+    final redirect = json['redirect'];
+    final url = redirect is Map ? redirect['url'] : null;
     return SearchResultModel(
       items: items,
       total: asInt(json['total']),
@@ -204,6 +210,7 @@ class SearchResultModel {
           facets['price_median'] == null ? null : asNum(facets['price_median']),
       priceRanges: _parsePriceRanges(facets['price_ranges']),
       paramFacets: _parseParamFacets(facets['params']),
+      redirectUrl: url is String && url.trim().isNotEmpty ? url : null,
     );
   }
 
@@ -220,5 +227,6 @@ class SearchResultModel {
         priceMedian: priceMedian,
         priceRanges: priceRanges,
         paramFacets: paramFacets,
+        redirectUrl: redirectUrl,
       );
 }
