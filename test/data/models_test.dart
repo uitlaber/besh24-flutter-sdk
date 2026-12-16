@@ -137,6 +137,31 @@ void main() {
   });
 
   group('SearchResultModel', () {
+    test('maps the full search redirect URL', () {
+      final result = SearchResultModel.fromJson({
+        'items': [],
+        'redirect': {'url': '/catalog/phones'},
+      }).toEntity();
+      expect(result.redirectUrl, '/catalog/phones');
+    });
+
+    test('ignores absent, empty and invalid redirects', () {
+      for (final redirect in [
+        null,
+        '',
+        {},
+        {'url': ''},
+        {'url': ' '},
+        {'url': 42},
+      ]) {
+        final result = SearchResultModel.fromJson({
+          'items': [],
+          if (redirect != null) 'redirect': redirect,
+        }).toEntity();
+        expect(result.redirectUrl, isNull);
+      }
+    });
+
     test('parses items, total and page', () {
       final model = SearchResultModel.fromJson({
         'items': [

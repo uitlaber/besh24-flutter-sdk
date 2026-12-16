@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.13.1 — 2026-12-16
+
+- Full search exposes the server redirect as `SearchResult.redirectUrl`.
+  The field is `null` when no usable URL is returned.
+
 ## 0.13.0 — 2026-12-14
 
 ### Breaking

@@ -127,7 +127,7 @@ class SearchParamFacet {
 
 /// Result of a full-page search request.
 ///
-/// Mirrors `GET /api/v1/search` → `{items, total, page, facets}`.
+/// Mirrors `GET /api/v1/search` → `{items, total, page, facets, redirect?}`.
 class SearchResult {
   /// Creates a search result.
   const SearchResult({
@@ -142,6 +142,7 @@ class SearchResult {
     this.priceMedian,
     this.priceRanges = const [],
     this.paramFacets = const [],
+    this.redirectUrl,
   });
 
   /// Matched products for the current page.
@@ -179,4 +180,7 @@ class SearchResult {
   /// Use a facet's [SearchParamFacet.name] as a `filters[<name>]` key when
   /// calling [Besh24Client.search] with `paramFilters` to narrow by it.
   final List<SearchParamFacet> paramFacets;
+
+  /// Redirect target from `redirect.url`, if present and non-empty.
+  final String? redirectUrl;
 }
