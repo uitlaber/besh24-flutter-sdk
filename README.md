@@ -115,9 +115,19 @@ client.setLang('kk');
 
 // Profile + restock subscription.
 await client.setProfile(ProfileInput(email: 'a@b.c', gender: Gender.male));
-await client.subscribeRestock(
+final subscription = await client.subscribeRestock(
   const RestockInput(itemId: 'SKU-123', email: 'a@b.c'),
 );
+
+if (subscription case Err(:final error)) {
+  final reason = switch (error) {
+    ApiError(:final reason) => reason,
+    ValidationError(:final reason) => reason,
+    _ => null,
+  };
+  // Use reason for UI behavior, e.g. 'invalid_email' or 'rate_limited'.
+  // Use error.message for human-readable feedback.
+}
 
 // Push token registration (see "Push-уведомления (FCM)" below for the flow).
 await client.registerPushToken(token: fcmToken, platform: 'android');

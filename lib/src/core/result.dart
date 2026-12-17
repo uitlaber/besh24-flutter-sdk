@@ -34,13 +34,21 @@ final class RequestTimeoutError extends NetworkError {
 /// The server returned a non-2xx status code.
 final class ApiError extends Besh24Error {
   /// Creates an API error for a non-2xx [statusCode].
-  const ApiError(super.message, {required this.statusCode, this.body});
+  const ApiError(
+    super.message, {
+    required this.statusCode,
+    this.body,
+    this.reason,
+  });
 
   /// HTTP status code returned by the backend.
   final int statusCode;
 
   /// Raw response body, if any.
   final String? body;
+
+  /// Stable backend rejection code, when provided for a restock subscription.
+  final String? reason;
 }
 
 /// A response could not be decoded into the expected shape.
@@ -64,7 +72,10 @@ final class StorageError extends Besh24Error {
 /// The SDK was used incorrectly (e.g. bad configuration or empty input).
 final class ValidationError extends Besh24Error {
   /// Creates a validation error.
-  const ValidationError(super.message);
+  const ValidationError(super.message, {this.reason});
+
+  /// Stable code for a local validation failure, when available.
+  final String? reason;
 }
 
 /// Outcome of a fallible operation: either [Ok] with a value or [Err] with a

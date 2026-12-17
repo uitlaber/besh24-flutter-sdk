@@ -15,7 +15,10 @@ class SubscribeRestock {
   Future<Result<void>> call(Identity identity, RestockInput input) async {
     if (!input.hasContact) {
       return const Err(
-        ValidationError('restock subscription requires email or phone'),
+        ValidationError(
+          'Укажите email или телефон.',
+          reason: 'missing_contact',
+        ),
       );
     }
     return _repository.subscribeRestock(identity, input);
