@@ -136,6 +136,10 @@ class Besh24RemoteDataSource {
     return _decode(res, (json) => SearchResultModel.fromJson(json));
   }
 
+  /// `POST /search/redirect`.
+  Future<Result<void>> postSearchRedirect(Map<String, Object> body) =>
+      _postVoid('/search/redirect', body);
+
   /// `GET /search/instant`. Reads all structured autocomplete sections.
   Future<Result<InstantSearchResult>> getInstant(
     Map<String, String?> params,

@@ -739,6 +739,27 @@ void main() {
       expect(client.lang, 'kk');
     });
 
+    test('reports a confirmed redirect without full search', () async {
+      final (client, http, _) = await _client();
+      const id = '91287ddd-1b91-42d6-86d6-861bbd304ee8';
+      final result = await client.trackSearchRedirect(
+        'sale',
+        url: '/sale',
+        cityId: '9',
+        eventId: id,
+      );
+      expect(result, isA<Ok<void>>());
+      expect(_lastPostBody(http, '/api/v1/search/redirect'), {
+        'q': 'sale',
+        'url': '/sale',
+        'city_id': '9',
+        'source': 'app',
+        'anonymous_id': 'srv-anon',
+        'event_id': id,
+      });
+      expect(http.requests.any((r) => r.url.path == '/api/v1/search'), isFalse);
+    });
+
     test('searchInstant requires city and parses products', () async {
       final (client, http, _) = await _client();
       final res = await client.searchInstant('ph', cityId: '9');
