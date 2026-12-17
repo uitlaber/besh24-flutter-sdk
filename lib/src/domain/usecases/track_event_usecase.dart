@@ -32,13 +32,14 @@ class TrackEventUsecase {
     required String source,
     required String cityId,
     String? userId,
+    DateTime? timestamp,
   }) {
     final event = TrackEvent(
       eventId: _uuid.v4(),
       type: type,
       anonymousId: identity.anonymousId,
       sessionId: identity.sessionId,
-      ts: _clock.nowUtc(),
+      ts: timestamp ?? _clock.nowUtc(),
       source: source,
       payload: payload,
       userId: userId,

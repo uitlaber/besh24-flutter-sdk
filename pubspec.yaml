@@ -2,7 +2,7 @@ name: besh24_sdk
 description: >-
   Besh24 mobile SDK — typed Dart/Flutter client for the Besh24 tracking,
   recommendations and search backend. Symmetric with the web JS shim.
-version: 0.14.0
+version: 0.15.0
 publish_to: none
 
 environment:
@@ -13,6 +13,7 @@ dependencies:
   flutter:
     sdk: flutter
   http: ^1.2.0
+  http_parser: ^4.0.2
   uuid: ^4.4.0
   shared_preferences: ^2.2.0
 

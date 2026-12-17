@@ -134,6 +134,46 @@ await client.registerPushToken(token: fcmToken, platform: 'android');
 await client.unregisterPushToken(fcmToken);
 ```
 
+## Offline tracking
+
+Tracking methods return `Future<Result<void>>`. With the queue enabled, `Ok` means the SDK
+accepted the event into local storage for delivery. HTTP acceptance may happen later.
+A persistence failure returns `Err`. Use `offlineEventQueue: false` for direct
+delivery, where `Ok` means HTTP success.
+
+The queue uses the same `shared_preferences` dependency as identity storage and
+survives app restarts. It stores a bounded snapshot for each API base and site.
+Use one active client per API base and site in the app. Events are sent FIFO, up to
+500 pending events and 72 hours by default. New events evict the oldest when the
+queue fills. Retried `POST /events` requests retain the original `event_id` and
+`ts`, so delivery after a lost response can be deduplicated by the server.
+
+Network failures, timeouts, HTTP 408, 429 and 5xx are retried with exponential
+backoff and jitter (about 2 seconds initially, capped at 5 minutes, with longer
+server `Retry-After` delays honored). Other 4xx are discarded with a diagnostic
+log. The SDK attempts delivery at startup, on app resume, after successful HTTP
+requests and on the retry timer. Call `await client.flush()` to trigger an
+attempt explicitly. It can complete with pending events still queued, for
+example during a server rate limit. Call `client.dispose()` when retiring a client.
+
+`trackSearchRedirect` is also queued because it records navigation statistics and
+the endpoint deduplicates by `event_id`. Recommendations, search, instant
+search, profile, push registration and restock subscriptions run directly.
+
+```dart
+await client.init(Besh24Config(
+  baseUrl: 'https://example.com/api/v1',
+  siteKey: siteKey,
+  eventQueueLimit: 250,
+  eventQueueTtl: const Duration(hours: 24),
+));
+final result = await client.trackView('SKU-1');
+if (result.isOk) {
+  // The event is accepted for delivery.
+}
+await client.flush();
+```
+
 ## Methods
 
 | Method | Endpoint | Notes |
@@ -156,7 +196,7 @@ await client.unregisterPushToken(fcmToken);
 | `recommend(blockCode, …)` | `GET /recommendations` | `blockCode` → `besh24_block_id`. `extended: true` inlines catalog fields (price, availability, stock, ...) in `products`. |
 | `recommendBatch(blocks, …)` | `POST /recommendations/batch` | N blocks in one round trip; results keyed by block code. |
 | `search(query, …)` | `GET /search` | `query` → `q`. Accepts typed `sortMode` (`SearchSort`: relevance, price_asc, price_desc, new, discount_desc, rating_desc, popular; the raw `sort` string still works), `brandLimit`/`categoryLimit` (facet list caps, ≤300) and `paramFilters` (product characteristic name → selected values) to narrow by facets from a prior `SearchResult.paramFacets`. On success, read `SearchResult.redirectUrl` for the configured redirect, or `null` when absent or empty. |
-| `trackSearchRedirect(query, url: url, cityId: cityId)` | `POST /search/redirect` | Call once when following an instant redirect without full search. Reuse the same UUID `eventId` on retries. |
+| `trackSearchRedirect(query, url: url, cityId: cityId)` | `POST /search/redirect` | Call once when following an instant redirect without full search. The queue preserves the UUID across retries. |
 | `searchInstant(query, cityId)` | `GET /search/instant` | `city_id` mandatory. |
 | `subscribeRestock(input)` | `POST /subscriptions/restock` | Requires email or phone. |
 | `setLang(lang)` | — | Changes the runtime default `lang` (`ru`/`kk`) used by `search`/`searchInstant` when no per-call override is given. Unsupported values are ignored. |

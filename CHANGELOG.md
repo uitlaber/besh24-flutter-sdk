@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.15.0 — 2026-12-17
+
+- Added persistent offline tracking for events and search redirects, enabled by default.
+  Retries preserve the original event ID and timestamp where the endpoint accepts one.
+- Tracking still returns `Result<void>`. With the queue enabled, `Ok` means the
+  event was accepted for delivery. Added queue configuration and `client.flush()`.
+- Queue delivery retries on network failures, timeouts, 408, 429 and 5xx and honors
+  `Retry-After`, using FIFO with a default 500-event limit and 72-hour TTL.
+
 ## 0.14.0 — 2026-12-17
 
 - Added `trackSearchRedirect` for confirmed redirects from instant search.

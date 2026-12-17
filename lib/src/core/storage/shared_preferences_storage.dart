@@ -7,15 +7,20 @@ import 'besh24_storage.dart';
 ///
 /// All keys are namespaced with a `besh24_sdk.` prefix. Failures are logged and
 /// degraded (reads return `null`, writes/deletes are swallowed) so persistence
-/// problems never crash the host app.
+/// problems never crash the host app. Enable [reportFailures] for writes that
+/// require confirmation.
 class SharedPreferencesStorage implements Besh24Storage {
   /// Creates the storage. Inject [preferences] in tests; otherwise it is loaded
   /// lazily via [SharedPreferences.getInstance].
   SharedPreferencesStorage({
     SharedPreferences? preferences,
+    this.reportFailures = false,
     Besh24Logger logger = const DefaultBesh24Logger(),
   })  : _preferences = preferences,
         _logger = logger;
+
+  /// Propagate persistence failures so a queue can decline an uncommitted write.
+  final bool reportFailures;
 
   static const _prefix = 'besh24_sdk.';
 
@@ -27,6 +32,7 @@ class SharedPreferencesStorage implements Besh24Storage {
     try {
       return _preferences = await SharedPreferences.getInstance();
     } catch (e) {
+      if (reportFailures) rethrow;
       _logger.warn('shared_preferences unavailable', e);
       return null;
     }
@@ -38,6 +44,7 @@ class SharedPreferencesStorage implements Besh24Storage {
       final prefs = await _prefs();
       return prefs?.getString('$_prefix$key');
     } catch (e) {
+      if (reportFailures) rethrow;
       _logger.warn('storage read failed for $key', e);
       return null;
     }
@@ -47,8 +54,12 @@ class SharedPreferencesStorage implements Besh24Storage {
   Future<void> write(String key, String value) async {
     try {
       final prefs = await _prefs();
-      await prefs?.setString('$_prefix$key', value);
+      final saved = await prefs?.setString('$_prefix$key', value);
+      if (reportFailures && saved != true) {
+        throw StateError('shared_preferences write failed');
+      }
     } catch (e) {
+      if (reportFailures) rethrow;
       _logger.warn('storage write failed for $key', e);
     }
   }

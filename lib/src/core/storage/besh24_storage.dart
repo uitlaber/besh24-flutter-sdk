@@ -2,8 +2,8 @@
 ///
 /// The default implementation ([SharedPreferencesStorage]) is backed by
 /// `shared_preferences`; [InMemoryStorage] is provided for tests and headless
-/// use. Implementations must not throw — surface failures by returning `null`
-/// (reads) or swallowing (writes) where a crash would otherwise leak.
+/// use. When used for offline tracking, propagate write failures so the SDK
+/// can return a storage error to the caller.
 abstract interface class Besh24Storage {
   /// Reads the value stored under [key], or `null` if absent.
   Future<String?> read(String key);
