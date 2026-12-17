@@ -28,7 +28,11 @@ Future<(Besh24Client, RecordingHttpClient)> _client() async {
     logger: CapturingLogger(),
   );
   await client.init(
-    Besh24Config(baseUrl: 'https://x.test/api/v1', siteKey: 'bsk_test'),
+    Besh24Config(
+      baseUrl: 'https://x.test/api/v1',
+      siteKey: 'bsk_test',
+      offlineEventQueue: false,
+    ),
   );
   return (client, http);
 }

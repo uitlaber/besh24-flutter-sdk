@@ -39,6 +39,7 @@ final class ApiError extends Besh24Error {
     required this.statusCode,
     this.body,
     this.reason,
+    this.retryAfter,
   });
 
   /// HTTP status code returned by the backend.
@@ -46,6 +47,9 @@ final class ApiError extends Besh24Error {
 
   /// Raw response body, if any.
   final String? body;
+
+  /// Raw Retry-After response header, if supplied.
+  final String? retryAfter;
 
   /// Stable backend rejection code, when provided for a restock subscription.
   final String? reason;

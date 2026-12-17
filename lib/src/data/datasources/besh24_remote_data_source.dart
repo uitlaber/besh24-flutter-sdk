@@ -21,11 +21,15 @@ class Besh24RemoteDataSource {
   Besh24RemoteDataSource({
     required Besh24HttpClient http,
     required this.config,
+    this.onSuccess,
     Besh24Logger logger = const DefaultBesh24Logger(),
   })  : _http = http,
         _logger = logger;
 
   final Besh24HttpClient _http;
+
+  /// Notifies the queue when a direct request receives a successful status.
+  final void Function()? onSuccess;
 
   /// Client configuration (base URL, cookie behaviour).
   final Besh24Config config;
@@ -48,7 +52,7 @@ class Besh24RemoteDataSource {
 
   /// `POST /events` (batch). Expects 202.
   Future<Result<void>> postEvents(List<Map<String, Object?>> events) {
-    return _postVoid('/events', {'events': events});
+    return _postVoid('/events', {'events': events}, notifySuccess: false);
   }
 
   /// `POST /profile`. Expects 200.
@@ -75,7 +79,10 @@ class Besh24RemoteDataSource {
     );
     switch (res) {
       case Ok<Besh24HttpResponse>(:final value):
-        if (value.isOk) return const Ok(null);
+        if (value.isOk) {
+          onSuccess?.call();
+          return const Ok(null);
+        }
         return Err(_apiError(value));
       case Err<Besh24HttpResponse>(:final error):
         return Err(error);
@@ -137,8 +144,8 @@ class Besh24RemoteDataSource {
   }
 
   /// `POST /search/redirect`.
-  Future<Result<void>> postSearchRedirect(Map<String, Object> body) =>
-      _postVoid('/search/redirect', body);
+  Future<Result<void>> postSearchRedirect(Map<String, Object?> body) =>
+      _postVoid('/search/redirect', body, notifySuccess: false);
 
   /// `GET /search/instant`. Reads all structured autocomplete sections.
   Future<Result<InstantSearchResult>> getInstant(
@@ -215,6 +222,7 @@ class Besh24RemoteDataSource {
     String path,
     Object body, {
     ApiError Function(Besh24HttpResponse)? onError,
+    bool notifySuccess = true,
   }) async {
     final res = await _http.post(
       _uri(path),
@@ -223,7 +231,10 @@ class Besh24RemoteDataSource {
     );
     switch (res) {
       case Ok<Besh24HttpResponse>(:final value):
-        if (value.isOk) return const Ok(null);
+        if (value.isOk) {
+          if (notifySuccess) onSuccess?.call();
+          return const Ok(null);
+        }
         return Err((onError ?? _apiError)(value));
       case Err<Besh24HttpResponse>(:final error):
         return Err(error);
@@ -261,6 +272,7 @@ class Besh24RemoteDataSource {
         'besh24 api ${res.statusCode}',
         statusCode: res.statusCode,
         body: res.body,
+        retryAfter: res.headers['retry-after'],
       );
 
   ApiError _restockError(Besh24HttpResponse res) {
@@ -289,6 +301,7 @@ class Besh24RemoteDataSource {
     switch (res) {
       case Ok<Besh24HttpResponse>(:final value):
         if (!value.isOk) return Err(_apiError(value));
+        onSuccess?.call();
         try {
           final decoded = jsonDecode(value.body);
           if (decoded is! Map) {

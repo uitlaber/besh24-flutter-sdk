@@ -25,11 +25,24 @@ class Besh24Config {
     this.timeout = const Duration(seconds: 10),
     this.sessionIdleTimeout = const Duration(minutes: 30),
     this.sendCookies = true,
+    this.offlineEventQueue = true,
+    this.eventQueueLimit = 500,
+    this.eventQueueTtl = const Duration(hours: 72),
     String source = 'app',
     String? lang,
   })  : baseUrl = _stripTrailingSlashes(baseUrl),
         source = _sanitizeSource(source),
-        lang = sanitizeLang(lang);
+        lang = sanitizeLang(lang) {
+    RangeError.checkValueInInterval(eventQueueLimit, 1, 500, 'eventQueueLimit');
+    if (eventQueueTtl <= Duration.zero ||
+        eventQueueTtl > const Duration(hours: 72)) {
+      throw ArgumentError.value(
+        eventQueueTtl,
+        'eventQueueTtl',
+        'Must be > 0 and <= 72 hours',
+      );
+    }
+  }
 
   /// Full API base URL including `/api/v1` (trailing slashes trimmed).
   final String baseUrl;
@@ -65,6 +78,15 @@ class Besh24Config {
   /// search/instant-search calls. Defaults to `ru`; per-call overrides are
   /// supported by [Besh24Client.search]/[Besh24Client.searchInstant].
   final String lang;
+
+  /// Persist tracking events and retry delivery. Defaults to true.
+  final bool offlineEventQueue;
+
+  /// Maximum queued events, between 1 and 500.
+  final int eventQueueLimit;
+
+  /// Maximum age of a queued event, up to 72 hours.
+  final Duration eventQueueTtl;
 
   static String _stripTrailingSlashes(String url) =>
       url.replaceFirst(RegExp(r'/+$'), '');

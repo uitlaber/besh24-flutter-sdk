@@ -53,6 +53,7 @@ Future<(Besh24Client, RecordingHttpClient, CapturingLogger)> _client({
       baseUrl: 'https://x.test/api/v1',
       siteKey: 'bsk_test',
       source: source,
+      offlineEventQueue: false,
     ),
   );
   return (client, http, logger);

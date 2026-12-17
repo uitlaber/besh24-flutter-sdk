@@ -3,13 +3,16 @@ import '../../domain/entities/instant_search_item.dart';
 import '../../domain/entities/search_result.dart';
 import '../../domain/repositories/search_repository.dart';
 import '../datasources/besh24_remote_data_source.dart';
+import '../datasources/offline_event_queue.dart';
 
 /// [SearchRepository] mapping search/instant queries and response models.
 class SearchRepositoryImpl implements SearchRepository {
   /// Creates the repository.
-  SearchRepositoryImpl(this._remote);
+  SearchRepositoryImpl(this._remote, {OfflineEventQueue? queue})
+      : _queue = queue;
 
   final Besh24RemoteDataSource _remote;
+  final OfflineEventQueue? _queue;
 
   @override
   Future<Result<SearchResult>> search({
@@ -77,16 +80,19 @@ class SearchRepositoryImpl implements SearchRepository {
     required String source,
     required String anonymousId,
     String? userId,
-  }) =>
-      _remote.postSearchRedirect({
-        'q': query,
-        'url': url,
-        'event_id': eventId,
-        'city_id': cityId,
-        'source': source,
-        'anonymous_id': anonymousId,
-        if (userId != null) 'user_id': userId,
-      });
+  }) {
+    final body = <String, Object?>{
+      'q': query,
+      'url': url,
+      'event_id': eventId,
+      'city_id': cityId,
+      'source': source,
+      'anonymous_id': anonymousId,
+      if (userId != null) 'user_id': userId,
+    };
+    return _queue?.enqueue([body], redirect: true) ??
+        _remote.postSearchRedirect(body);
+  }
 
   @override
   Future<Result<InstantSearchResult>> instant({

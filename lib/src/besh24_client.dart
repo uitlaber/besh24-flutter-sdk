@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
 import 'core/clock.dart';
 import 'core/config.dart';
 import 'core/http/besh24_http_client.dart';
@@ -9,6 +13,7 @@ import 'core/storage/shared_preferences_storage.dart';
 import 'core/uuid_gen.dart';
 import 'data/datasources/besh24_remote_data_source.dart';
 import 'data/datasources/identity_local_data_source.dart';
+import 'data/datasources/offline_event_queue.dart';
 import 'data/repositories/identity_repository_impl.dart';
 import 'data/repositories/profile_repository_impl.dart';
 import 'data/repositories/push_token_repository_impl.dart';
@@ -88,6 +93,8 @@ class Besh24Client {
 
   Besh24Config? _config;
   Besh24HttpClient? _ownedHttp;
+  OfflineEventQueue? _eventQueue;
+  _QueueLifecycleObserver? _lifecycle;
 
   late EnsureIdentity _ensureIdentityUseCase;
   late TrackEventUsecase _trackUseCase;
@@ -154,7 +161,23 @@ class Besh24Client {
       http: http,
       config: config,
       logger: _logger,
+      onSuccess: () => unawaited(flush()),
     );
+    if (config.offlineEventQueue) {
+      _eventQueue = OfflineEventQueue(
+        remote: remote,
+        storage: _storageOverride ??
+            SharedPreferencesStorage(logger: _logger, reportFailures: true),
+        clock: _clock,
+        logger: _logger,
+      );
+      try {
+        final binding = WidgetsBinding.instance;
+        _lifecycle = _QueueLifecycleObserver(binding, () => unawaited(flush()));
+      } on FlutterError {
+        // Headless callers can still use the timer and explicit flush.
+      }
+    }
     final local = IdentityLocalDataSource(storage: storage, clock: _clock);
     final identityRepo = IdentityRepositoryImpl(remote: remote, local: local);
 
@@ -165,7 +188,7 @@ class Besh24Client {
       sessionIdleTimeout: config.sessionIdleTimeout,
     );
     _trackUseCase = TrackEventUsecase(
-      repository: TrackingRepositoryImpl(remote),
+      repository: TrackingRepositoryImpl(remote, queue: _eventQueue),
       clock: _clock,
       uuid: _uuid,
     );
@@ -173,7 +196,7 @@ class Besh24Client {
     final recommendationRepo = RecommendationRepositoryImpl(remote);
     _recommendUseCase = GetRecommendations(recommendationRepo);
     _recommendBatchUseCase = GetRecommendationsBatch(recommendationRepo);
-    _searchRepository = SearchRepositoryImpl(remote);
+    _searchRepository = SearchRepositoryImpl(remote, queue: _eventQueue);
     _searchUseCase = SearchUsecase(_searchRepository);
     _instantUseCase = SearchInstant(_searchRepository);
     _restockUseCase = SubscribeRestock(
@@ -183,7 +206,15 @@ class Besh24Client {
     _registerPushTokenUseCase = RegisterPushToken(pushTokenRepo);
     _unregisterPushTokenUseCase = UnregisterPushToken(pushTokenRepo);
 
+    _eventQueue?.start();
     return ensureIdentity();
+  }
+
+  /// Attempts delivery of pending events, respecting server Retry-After.
+  /// Concurrent flushes share the same attempt. A retryable failure can leave
+  /// events queued when this future completes.
+  Future<void> flush() async {
+    await _eventQueue?.flush();
   }
 
   /// Resolves (and caches) the anonymous identity. The underlying `GET
@@ -208,18 +239,20 @@ class Besh24Client {
   // --- tracking ----------------------------------------------------------
 
   /// Tracks an arbitrary event by [type] with a raw [payload]. Prefer the typed
-  /// shortcuts below. Fire-and-forget: returns an `Err` (logged) on failure,
-  /// never throws.
+  /// shortcuts below. With the offline queue enabled, Ok means the event was
+  /// accepted for delivery. With the queue disabled, Ok means HTTP success.
   Future<Result<void>> track(
     TrackEventType type,
     Map<String, Object?> payload, {
     String? cityId,
   }) {
     return _guard('track:${type.wire}', () async {
+      final timestamp = _clock.nowUtc();
       final id = await ensureIdentity();
       return _trackUseCase.call(
         type: type,
         payload: payload,
+        timestamp: timestamp,
         identity: id,
         source: source,
         cityId: _resolveCity(cityId),
@@ -828,8 +861,11 @@ class Besh24Client {
     });
   }
 
-  /// Releases the owned HTTP client (if the SDK created one).
+  /// Stops queue retries and releases the owned HTTP client.
   void dispose() {
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    _eventQueue?.dispose();
     _ownedHttp?.close();
     _ownedHttp = null;
   }
@@ -863,6 +899,22 @@ class Besh24Client {
       throw StateError('Besh24Client.init(config) must be called first');
     }
   }
+}
+
+class _QueueLifecycleObserver with WidgetsBindingObserver {
+  _QueueLifecycleObserver(this._binding, this._onResume) {
+    _binding.addObserver(this);
+  }
+
+  final WidgetsBinding _binding;
+  final VoidCallback _onResume;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _onResume();
+  }
+
+  void dispose() => _binding.removeObserver(this);
 }
 
 /// One line item of a purchase event.
