@@ -58,7 +58,7 @@ class Besh24RemoteDataSource {
 
   /// `POST /subscriptions/restock`. Expects 201.
   Future<Result<void>> postRestock(Map<String, Object?> body) {
-    return _postVoid('/subscriptions/restock', body);
+    return _postVoid('/subscriptions/restock', body, onError: _restockError);
   }
 
   /// `POST /push/tokens`. Expects 201 (idempotent upsert).
@@ -136,6 +136,10 @@ class Besh24RemoteDataSource {
     return _decode(res, (json) => SearchResultModel.fromJson(json));
   }
 
+  /// `POST /search/redirect`.
+  Future<Result<void>> postSearchRedirect(Map<String, Object> body) =>
+      _postVoid('/search/redirect', body);
+
   /// `GET /search/instant`. Reads all structured autocomplete sections.
   Future<Result<InstantSearchResult>> getInstant(
     Map<String, String?> params,
@@ -207,7 +211,11 @@ class Besh24RemoteDataSource {
         ...?extra,
       };
 
-  Future<Result<void>> _postVoid(String path, Object body) async {
+  Future<Result<void>> _postVoid(
+    String path,
+    Object body, {
+    ApiError Function(Besh24HttpResponse)? onError,
+  }) async {
     final res = await _http.post(
       _uri(path),
       headers: _headers(const {'Content-Type': 'application/json'}),
@@ -216,7 +224,7 @@ class Besh24RemoteDataSource {
     switch (res) {
       case Ok<Besh24HttpResponse>(:final value):
         if (value.isOk) return const Ok(null);
-        return Err(_apiError(value));
+        return Err((onError ?? _apiError)(value));
       case Err<Besh24HttpResponse>(:final error):
         return Err(error);
     }
@@ -254,6 +262,25 @@ class Besh24RemoteDataSource {
         statusCode: res.statusCode,
         body: res.body,
       );
+
+  ApiError _restockError(Besh24HttpResponse res) {
+    try {
+      final payload = jsonDecode(res.body);
+      if (payload
+          case {'reason': final String reason, 'message': final String message}
+          when reason.isNotEmpty) {
+        return ApiError(
+          message,
+          statusCode: res.statusCode,
+          body: res.body,
+          reason: reason,
+        );
+      }
+    } on FormatException {
+      // Older servers and proxies may send a non-JSON body.
+    }
+    return _apiError(res);
+  }
 
   Result<T> _decode<T>(
     Result<Besh24HttpResponse> res,

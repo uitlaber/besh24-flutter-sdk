@@ -115,9 +115,19 @@ client.setLang('kk');
 
 // Profile + restock subscription.
 await client.setProfile(ProfileInput(email: 'a@b.c', gender: Gender.male));
-await client.subscribeRestock(
+final subscription = await client.subscribeRestock(
   const RestockInput(itemId: 'SKU-123', email: 'a@b.c'),
 );
+
+if (subscription case Err(:final error)) {
+  final reason = switch (error) {
+    ApiError(:final reason) => reason,
+    ValidationError(:final reason) => reason,
+    _ => null,
+  };
+  // Use reason for UI behavior, e.g. 'invalid_email' or 'rate_limited'.
+  // Use error.message for human-readable feedback.
+}
 
 // Push token registration (see "Push-уведомления (FCM)" below for the flow).
 await client.registerPushToken(token: fcmToken, platform: 'android');
@@ -146,6 +156,7 @@ await client.unregisterPushToken(fcmToken);
 | `recommend(blockCode, …)` | `GET /recommendations` | `blockCode` → `besh24_block_id`. `extended: true` inlines catalog fields (price, availability, stock, ...) in `products`. |
 | `recommendBatch(blocks, …)` | `POST /recommendations/batch` | N blocks in one round trip; results keyed by block code. |
 | `search(query, …)` | `GET /search` | `query` → `q`. Accepts typed `sortMode` (`SearchSort`: relevance, price_asc, price_desc, new, discount_desc, rating_desc, popular; the raw `sort` string still works), `brandLimit`/`categoryLimit` (facet list caps, ≤300) and `paramFilters` (product characteristic name → selected values) to narrow by facets from a prior `SearchResult.paramFacets`. On success, read `SearchResult.redirectUrl` for the configured redirect, or `null` when absent or empty. |
+| `trackSearchRedirect(query, url: url, cityId: cityId)` | `POST /search/redirect` | Call once when following an instant redirect without full search. Reuse the same UUID `eventId` on retries. |
 | `searchInstant(query, cityId)` | `GET /search/instant` | `city_id` mandatory. |
 | `subscribeRestock(input)` | `POST /subscriptions/restock` | Requires email or phone. |
 | `setLang(lang)` | — | Changes the runtime default `lang` (`ru`/`kk`) used by `search`/`searchInstant` when no per-call override is given. Unsupported values are ignored. |

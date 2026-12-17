@@ -68,6 +68,26 @@ class SearchRepositoryImpl implements SearchRepository {
     return out;
   }
 
+  /// Records a redirect followed instead of full search.
+  Future<Result<void>> redirect({
+    required String query,
+    required String url,
+    required String cityId,
+    required String eventId,
+    required String source,
+    required String anonymousId,
+    String? userId,
+  }) =>
+      _remote.postSearchRedirect({
+        'q': query,
+        'url': url,
+        'event_id': eventId,
+        'city_id': cityId,
+        'source': source,
+        'anonymous_id': anonymousId,
+        if (userId != null) 'user_id': userId,
+      });
+
   @override
   Future<Result<InstantSearchResult>> instant({
     required String query,

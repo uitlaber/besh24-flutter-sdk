@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.14.0 — 2026-12-17
+
+- Added `trackSearchRedirect` for confirmed redirects from instant search.
+
+## 0.13.2 — 2026-12-17
+
+- Restock errors expose the server's rejection code in `ApiError.reason` and
+  its localized text in `ApiError.message`. Local missing contact validation
+  exposes `ValidationError.reason == 'missing_contact'`.
+
 ## 0.13.1 — 2026-12-16
 
 - Full search exposes the server redirect as `SearchResult.redirectUrl`.

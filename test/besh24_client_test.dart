@@ -739,6 +739,27 @@ void main() {
       expect(client.lang, 'kk');
     });
 
+    test('reports a confirmed redirect without full search', () async {
+      final (client, http, _) = await _client();
+      const id = '91287ddd-1b91-42d6-86d6-861bbd304ee8';
+      final result = await client.trackSearchRedirect(
+        'sale',
+        url: '/sale',
+        cityId: '9',
+        eventId: id,
+      );
+      expect(result, isA<Ok<void>>());
+      expect(_lastPostBody(http, '/api/v1/search/redirect'), {
+        'q': 'sale',
+        'url': '/sale',
+        'city_id': '9',
+        'source': 'app',
+        'anonymous_id': 'srv-anon',
+        'event_id': id,
+      });
+      expect(http.requests.any((r) => r.url.path == '/api/v1/search'), isFalse);
+    });
+
     test('searchInstant requires city and parses products', () async {
       final (client, http, _) = await _client();
       final res = await client.searchInstant('ph', cityId: '9');
@@ -795,13 +816,50 @@ void main() {
       expect(body['email'], 'a@b.c');
     });
 
+    for (final (status, reason) in [
+      (400, 'invalid_email'),
+      (401, 'site_key_invalid'),
+      (403, 'origin_not_allowed'),
+      (429, 'rate_limited'),
+      (400, null),
+      (502, null),
+    ]) {
+      test('subscribeRestock preserves HTTP $status and reason $reason',
+          () async {
+        const message = 'Отказ в подписке';
+        final body = reason != null
+            ? jsonEncode({'reason': reason, 'message': message})
+            : status == 400
+                ? '{"message":[{"code":"invalid_type"}]}'
+                : 'Bad Gateway';
+        final (client, _, _) = await _client(
+          overrides: {
+            '/api/v1/subscriptions/restock': Ok(
+              Besh24HttpResponse(statusCode: status, body: body),
+            ),
+          },
+        );
+        final result = await client.subscribeRestock(
+          const RestockInput(itemId: 'p-1', email: 'a@b.c'),
+        );
+        final error = (result as Err<void>).error as ApiError;
+        expect(error.statusCode, status);
+        expect(error.body, body);
+        expect(error.reason, reason);
+        expect(error.message, reason == null ? 'besh24 api $status' : message);
+      });
+    }
+
     test('subscribeRestock without a contact fails without a request',
         () async {
       final (client, http, _) = await _client();
       final res = await client.subscribeRestock(
         const RestockInput(itemId: 'p-1'),
       );
-      expect((res as Err).error, isA<ValidationError>());
+      expect(
+        ((res as Err<void>).error as ValidationError).reason,
+        'missing_contact',
+      );
       expect(
         http.requests.any(
           (r) => r.url.path == '/api/v1/subscriptions/restock',

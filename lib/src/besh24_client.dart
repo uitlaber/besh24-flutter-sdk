@@ -95,6 +95,7 @@ class Besh24Client {
   late GetRecommendations _recommendUseCase;
   late GetRecommendationsBatch _recommendBatchUseCase;
   late SearchUsecase _searchUseCase;
+  late SearchRepositoryImpl _searchRepository;
   late SearchInstant _instantUseCase;
   late SubscribeRestock _restockUseCase;
   late RegisterPushToken _registerPushTokenUseCase;
@@ -172,8 +173,9 @@ class Besh24Client {
     final recommendationRepo = RecommendationRepositoryImpl(remote);
     _recommendUseCase = GetRecommendations(recommendationRepo);
     _recommendBatchUseCase = GetRecommendationsBatch(recommendationRepo);
-    _searchUseCase = SearchUsecase(SearchRepositoryImpl(remote));
-    _instantUseCase = SearchInstant(SearchRepositoryImpl(remote));
+    _searchRepository = SearchRepositoryImpl(remote);
+    _searchUseCase = SearchUsecase(_searchRepository);
+    _instantUseCase = SearchInstant(_searchRepository);
     _restockUseCase = SubscribeRestock(
       SubscriptionRepositoryImpl(remote: remote, config: config),
     );
@@ -740,6 +742,28 @@ class Besh24Client {
   }
 
   static int? _limit(int? v) => (v == null || v < 0) ? null : v;
+
+  /// Report a confirmed instant redirect only when skipping full search.
+  /// Supply the same UUID [eventId] on retries of one navigation.
+  Future<Result<void>> trackSearchRedirect(
+    String query, {
+    required String url,
+    String? cityId,
+    String? eventId,
+  }) {
+    return _guard('trackSearchRedirect', () async {
+      final id = await ensureIdentity();
+      return _searchRepository.redirect(
+        query: query,
+        url: url,
+        cityId: _resolveCity(cityId),
+        eventId: eventId ?? _uuid.v4(),
+        source: source,
+        anonymousId: id.anonymousId,
+        userId: _userId,
+      );
+    });
+  }
 
   /// Instant autocomplete for [query]. [cityId] is mandatory on the wire and
   /// defaults to the configured city. Returns an [Err] on failure.
