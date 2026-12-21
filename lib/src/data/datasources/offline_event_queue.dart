@@ -40,6 +40,7 @@ class OfflineEventQueue {
   Timer? _timer;
   bool _loaded = false;
   bool _disposed = false;
+  final Set<String> _revoked = {};
   bool _enqueuedDuringFlush = false;
   List<_QueuedEvent> _events = [];
   _Backoff _backoff = const _Backoff();
@@ -75,6 +76,26 @@ class OfflineEventQueue {
       return Err(SerializationError('event is not JSON encodable', cause: e));
     } catch (e) {
       return Err(StorageError('could not persist tracking event', cause: e));
+    }
+  }
+
+  /// Drops every queued event stamped with [anonymousId] (events of a previous
+  /// identity owner must never leave under the new identity).
+  Future<void> discardForIdentity(String anonymousId) async {
+    // Takes effect synchronously for any drain/enqueue that runs afterwards.
+    _revoked.add(anonymousId);
+    try {
+      await _withStorage(() async {
+        if (_disposed) return;
+        final next = _events
+            .where((e) => e.body['anonymous_id'] != anonymousId)
+            .toList();
+        if (next.length != _events.length) {
+          await _save(next, next.isEmpty ? const _Backoff() : _backoff);
+        }
+      });
+    } catch (e) {
+      _logger.warn('Could not discard tracking events of previous identity', e);
     }
   }
 
@@ -177,7 +198,13 @@ class OfflineEventQueue {
 
   List<_QueuedEvent> _unexpired() {
     final cutoff = _clock.nowUtc().subtract(_remote.config.eventQueueTtl);
-    return _events.where((event) => event.createdAt.isAfter(cutoff)).toList();
+    return _events
+        .where(
+          (event) =>
+              event.createdAt.isAfter(cutoff) &&
+              !_revoked.contains(event.body['anonymous_id']),
+        )
+        .toList();
   }
 
   Future<T> _withStorage<T>(Future<T> Function() operation) {

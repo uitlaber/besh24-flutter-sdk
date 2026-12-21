@@ -115,6 +115,14 @@ client.setLang('kk');
 
 // Profile + restock subscription.
 await client.setProfile(ProfileInput(email: 'a@b.c', gender: Gender.male));
+
+// Account lifecycle: rotate the anonymous identity when the user signs out.
+// Idempotent, never throws; returns Err if the rotation failed (tracking is
+// paused until the next logout()/setProfile(userId: ...)).
+await client.logout();
+// Switching accounts needs no explicit logout: setProfile with a different
+// userId rotates the identity BEFORE sending /profile.
+await client.setProfile(const ProfileInput(userId: 'user-42'));
 final subscription = await client.subscribeRestock(
   const RestockInput(itemId: 'SKU-123', email: 'a@b.c'),
 );
@@ -192,7 +200,8 @@ await client.flush();
 | `trackPaymentError({orderId, method, code})` | `POST /events` | Payment error; `orderId` ≤200, `method`/`code` ≤64. |
 | `trackOutOfStockOnAdd(itemId, {price})` | `POST /events` | Tried to add an out-of-stock product (in addition to, not instead of, `trackCart`). Empty `itemId` is rejected locally. |
 | `trackCategoryFilter(categoryId, {filters, priceFrom, priceTo, sort})` | `POST /events` | Filters applied on a category listing. `filters`: name → values (≤20 × ≤20, ≤64 chars, reserved names dropped); empty map = reset. Empty `categoryId` is rejected locally. |
-| `setProfile(input)` | `POST /profile` | Remembers `user_id`/`city_id`. |
+| `setProfile(input)` | `POST /profile` | Remembers `user_id`/`city_id`. A different `userId` than the current one (A → B) first rotates the identity (`POST /identity/rotate`), then sends the profile. |
+| `logout()` | `POST /identity/rotate` | Rotates the anonymous identity, forgets `user_id`/`city_id`, drops queued events of the previous owner. Idempotent; `Err` on failure (tracking quarantined until the next `logout()`/`setProfile(userId)`). |
 | `recommend(blockCode, …)` | `GET /recommendations` | `blockCode` → `besh24_block_id`. `extended: true` inlines catalog fields (price, availability, stock, ...) in `products`. |
 | `recommendBatch(blocks, …)` | `POST /recommendations/batch` | N blocks in one round trip; results keyed by block code. |
 | `search(query, …)` | `GET /search` | `query` → `q`. Accepts typed `sortMode` (`SearchSort`: relevance, price_asc, price_desc, new, discount_desc, rating_desc, popular; the raw `sort` string still works), `brandLimit`/`categoryLimit` (facet list caps, ≤300) and `paramFilters` (product characteristic name → selected values) to narrow by facets from a prior `SearchResult.paramFacets`. On success, read `SearchResult.redirectUrl` for the configured redirect, or `null` when absent or empty. |

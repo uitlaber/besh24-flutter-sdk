@@ -36,6 +36,7 @@ import 'domain/usecases/ensure_identity.dart';
 import 'domain/usecases/get_recommendations.dart';
 import 'domain/usecases/get_recommendations_batch.dart';
 import 'domain/usecases/register_push_token.dart';
+import 'domain/usecases/rotate_identity.dart';
 import 'domain/usecases/search_instant.dart';
 import 'domain/usecases/search_usecase.dart';
 import 'domain/usecases/set_profile.dart';
@@ -97,6 +98,7 @@ class Besh24Client {
   _QueueLifecycleObserver? _lifecycle;
 
   late EnsureIdentity _ensureIdentityUseCase;
+  late RotateIdentity _rotateIdentityUseCase;
   late TrackEventUsecase _trackUseCase;
   late SetProfile _setProfileUseCase;
   late GetRecommendations _recommendUseCase;
@@ -113,6 +115,16 @@ class Besh24Client {
   String? _userId;
   String? _cityId;
   String? _lang;
+
+  // Identity transitions (logout / account switch). They are serialized through
+  // [_transitionTail]; every identity read waits for it, so requests issued
+  // after a boundary never observe the previous owner's identity.
+  Future<void> _transitionTail = Future.value();
+  int _generation = 0;
+  bool _lastWasLogout = false;
+  // Set when a rotation failed: the stored identity still belongs to the
+  // previous owner, so tracking is refused until the next logout/setProfile(userId).
+  bool _identityBlocked = false;
 
   /// `true` once [init] has completed.
   bool get isInitialized => _config != null;
@@ -187,6 +199,11 @@ class Besh24Client {
       uuid: _uuid,
       sessionIdleTimeout: config.sessionIdleTimeout,
     );
+    _rotateIdentityUseCase = RotateIdentity(
+      identityRepo,
+      onRotated: (previous) async =>
+          _eventQueue?.discardForIdentity(previous.anonymousId),
+    );
     _trackUseCase = TrackEventUsecase(
       repository: TrackingRepositoryImpl(remote, queue: _eventQueue),
       clock: _clock,
@@ -221,8 +238,14 @@ class Besh24Client {
   /// /identity` runs at most once per client instance; the session id is
   /// rotated on the next call after the configured idle window. Never throws —
   /// falls back to a locally generated identity if the graph misbehaves.
-  Future<Identity> ensureIdentity() {
+  Future<Identity> ensureIdentity() async {
     _assertInitialized();
+    // Wait for an in-flight logout/account switch (no-op when idle).
+    await _transitionTail;
+    return _resolveIdentity();
+  }
+
+  Future<Identity> _resolveIdentity() {
     return _identityFuture ??= _ensureIdentityUseCase.call().then((result) {
       final id = result.valueOrNull ??
           Identity(anonymousId: _uuid.v4(), sessionId: _uuid.v4());
@@ -248,7 +271,8 @@ class Besh24Client {
   }) {
     return _guard('track:${type.wire}', () async {
       final timestamp = _clock.nowUtc();
-      final id = await ensureIdentity();
+      final id = await _stableIdentity();
+      if (_identityBlocked) return const Err(_blockedError);
       return _trackUseCase.call(
         type: type,
         payload: payload,
@@ -626,17 +650,91 @@ class Besh24Client {
   /// Upserts the visitor profile. Remembers `user_id`/`city_id` for subsequent
   /// calls, mirroring the shim's stateful `doProfileSet`. Returns `Err` on
   /// failure, never throws.
+  ///
+  /// Account switch: when [ProfileInput.userId] differs from the known current
+  /// user (A → B) the identity is rotated first, strictly before `/profile`, so
+  /// B's profile never lands on A's anonymous id. The same user id, or the first
+  /// user id of a guest, does not rotate. A failed rotation returns `Err`
+  /// without sending the profile.
   Future<Result<void>> setProfile(ProfileInput input) {
-    return _guard('setProfile', () async {
-      final id = await ensureIdentity();
-      if (input.userId != null && input.userId!.isNotEmpty) {
-        _userId = input.userId;
-      }
-      if (input.cityId != null && input.cityId!.isNotEmpty) {
-        _cityId = input.cityId;
-      }
-      return _setProfileUseCase.call(id, input);
+    return _guard('setProfile', () {
+      return _serial(() async {
+        final userId = input.userId;
+        final hasUser = userId != null && userId.isNotEmpty;
+        _lastWasLogout = false;
+        if (_identityBlocked && !hasUser) return const Err(_blockedError);
+        if (_identityBlocked ||
+            (hasUser && _userId != null && userId != _userId)) {
+          final rotated = await _rotate();
+          if (rotated.isErr) return rotated;
+        }
+        final id = await _resolveIdentity();
+        if (hasUser) _userId = userId;
+        if (input.cityId != null && input.cityId!.isNotEmpty) {
+          _cityId = input.cityId;
+        }
+        return _setProfileUseCase.call(id, input);
+      });
     });
+  }
+
+  /// Call after the storefront user logs out. Rotates the anonymous identity
+  /// (`POST /identity/rotate`), persists the new pair, forgets the user/city and
+  /// drops queued events of the previous owner, so nothing is attributed to the
+  /// new anonymous visitor.
+  ///
+  /// Idempotent: repeating it without an intermediate [setProfile] is a no-op
+  /// (`Ok`). Never throws. On failure returns `Err`, keeps the old identity
+  /// (never passed off as new) and quarantines tracking until the next
+  /// successful `logout()` or `setProfile(userId: …)`.
+  Future<Result<void>> logout() {
+    return _guard('logout', () {
+      return _serial(() async {
+        if (_lastWasLogout && !_identityBlocked) return const Ok(null);
+        _lastWasLogout = true;
+        return _rotate();
+      });
+    });
+  }
+
+  static const _blockedError = ValidationError(
+    'identity rotation failed; retry logout() or setProfile(userId)',
+    reason: 'identity_blocked',
+  );
+
+  /// Runs [action] after all earlier identity transitions finished.
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final run = _transitionTail.then((_) => action());
+    _transitionTail = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  /// Resolves the identity, retrying if a rotation happened meanwhile.
+  Future<Identity> _stableIdentity() async {
+    while (true) {
+      final generation = _generation;
+      final id = await ensureIdentity();
+      if (generation == _generation) return id;
+    }
+  }
+
+  /// Rotates the identity. Must run inside [_serial].
+  Future<Result<void>> _rotate() async {
+    final previous = await _resolveIdentity();
+    _generation++;
+    final result = await _rotateIdentityUseCase.call(previous);
+    switch (result) {
+      case Ok<Identity>(:final value):
+        _identity = value;
+        _identityFuture = Future.value(value);
+        _userId = null;
+        _cityId = null;
+        _identityBlocked = false;
+        return const Ok(null);
+      case Err<Identity>(:final error):
+        _identityBlocked = true;
+        return Err(error);
+    }
   }
 
   // --- recommendations ---------------------------------------------------
@@ -785,7 +883,8 @@ class Besh24Client {
     String? eventId,
   }) {
     return _guard('trackSearchRedirect', () async {
-      final id = await ensureIdentity();
+      final id = await _stableIdentity();
+      if (_identityBlocked) return const Err(_blockedError);
       return _searchRepository.redirect(
         query: query,
         url: url,

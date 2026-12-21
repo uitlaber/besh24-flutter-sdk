@@ -16,6 +16,11 @@ abstract interface class IdentityRepository {
     String? sessionId,
   });
 
+  /// Rotates the identity via `POST /api/v1/identity/rotate`. Fails (`Err`)
+  /// on transport/API errors, on an empty/bot response, and when the server
+  /// returns an id equal to [current] — the old id is never passed off as new.
+  Future<Result<Identity>> rotateRemote(Identity current);
+
   /// Persists [identity], stamping the last-seen time to now.
   Future<void> save(Identity identity);
 }

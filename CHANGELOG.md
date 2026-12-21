@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.16.0 — 2026-12-21
+
+- Added `client.logout()` (`Future<Result<void>>`): call it when the storefront
+  user signs out. It rotates the anonymous identity via
+  `POST /identity/rotate`, persists the new pair, forgets the current
+  `userId`/`cityId`, and drops queued offline events of the previous owner so
+  they are never sent under the new id. Idempotent (a repeat without an
+  intermediate `setProfile` is a no-op) and never throws. On failure it returns
+  `Err`, keeps the old identity and quarantines tracking until the next
+  `logout()` or `setProfile(userId: …)`.
+- `setProfile` now rotates the identity before `POST /profile` when the user id
+  differs from the known current one (account switch A → B). The same user id,
+  or the first user id of a guest, does not rotate. Rotation and profile
+  updates are serialized, and requests issued during a rotation wait for it.
+- Parity with the web shim: `action:logout`, `behavior:identity_transition_ordering`.
+
 ## 0.15.0 — 2026-12-17
 
 - Added persistent offline tracking for events and search redirects, enabled by default.
