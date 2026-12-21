@@ -50,6 +50,31 @@ class Besh24RemoteDataSource {
     return _decode(res, (json) => IdentityModel.fromJson(json));
   }
 
+  /// `POST /identity/rotate`. Mints a brand-new anonymous/session pair (the
+  /// storefront logged out or the account changed). A bot receives `{}`, which
+  /// decodes to a model without ids and is rejected by the repository.
+  Future<Result<IdentityModel>> rotateIdentity({
+    String? anonymousId,
+    String? sessionId,
+  }) async {
+    final headers = _headers(const {'Content-Type': 'application/json'});
+    if (config.sendCookies) {
+      final cookie = _cookieHeader(anonymousId, sessionId);
+      if (cookie != null) headers['Cookie'] = cookie;
+    }
+    final res = await _http.post(
+      _uri('/identity/rotate'),
+      headers: headers,
+      body: '{}',
+    );
+    // No queue flush here: events of the previous owner are discarded first.
+    return _decode(
+      res,
+      (json) => IdentityModel.fromJson(json),
+      notifySuccess: false,
+    );
+  }
+
   /// `POST /events` (batch). Expects 202.
   Future<Result<void>> postEvents(List<Map<String, Object?>> events) {
     return _postVoid('/events', {'events': events}, notifySuccess: false);
@@ -296,12 +321,13 @@ class Besh24RemoteDataSource {
 
   Result<T> _decode<T>(
     Result<Besh24HttpResponse> res,
-    T Function(Map<String, Object?> json) build,
-  ) {
+    T Function(Map<String, Object?> json) build, {
+    bool notifySuccess = true,
+  }) {
     switch (res) {
       case Ok<Besh24HttpResponse>(:final value):
         if (!value.isOk) return Err(_apiError(value));
-        onSuccess?.call();
+        if (notifySuccess) onSuccess?.call();
         try {
           final decoded = jsonDecode(value.body);
           if (decoded is! Map) {

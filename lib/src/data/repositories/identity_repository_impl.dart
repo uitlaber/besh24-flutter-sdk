@@ -43,5 +43,27 @@ class IdentityRepositoryImpl implements IdentityRepository {
   }
 
   @override
+  Future<Result<Identity>> rotateRemote(Identity current) async {
+    final res = await _remote.rotateIdentity(
+      anonymousId: current.anonymousId,
+      sessionId: current.sessionId,
+    );
+    switch (res) {
+      case Ok(:final value):
+        final entity = value.toEntity();
+        if (entity == null ||
+            entity.anonymousId == current.anonymousId ||
+            entity.sessionId == current.sessionId) {
+          return const Err(
+            SerializationError('invalid rotated identity'),
+          );
+        }
+        return Ok(entity);
+      case Err(:final error):
+        return Err(error);
+    }
+  }
+
+  @override
   Future<void> save(Identity identity) => _local.write(identity);
 }
