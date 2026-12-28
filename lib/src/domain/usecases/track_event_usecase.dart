@@ -16,13 +16,22 @@ class TrackEventUsecase {
     required TrackingRepository repository,
     required Clock clock,
     required UuidGenerator uuid,
-  })  : _repository = repository,
+    String? appVersion,
+    String? appBuild,
+    String? platform,
+  })  : _appVersion = appVersion,
+        _appBuild = appBuild,
+        _platform = platform,
+        _repository = repository,
         _clock = clock,
         _uuid = uuid;
 
   final TrackingRepository _repository;
   final Clock _clock;
   final UuidGenerator _uuid;
+  final String? _appVersion;
+  final String? _appBuild;
+  final String? _platform;
 
   /// Tracks a single event.
   Future<Result<void>> call({
@@ -44,6 +53,9 @@ class TrackEventUsecase {
       payload: payload,
       userId: userId,
       cityId: cityId,
+      appVersion: _appVersion,
+      appBuild: _appBuild,
+      platform: _platform,
     );
     return _repository.track([event]);
   }

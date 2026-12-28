@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Search languages accepted by the backend.
 const supportedLangs = {'ru', 'kk'};
 
@@ -17,6 +19,8 @@ String sanitizeLang(String? lang, {String fallback = 'ru'}) {
 class Besh24Config {
   /// Creates a configuration. [baseUrl] is sanitized (trailing slashes
   /// stripped) and [source] is sanitized (trimmed; empty falls back to `app`).
+  /// [appVersion], [appBuild] and [platform] are trimmed; a blank value or one
+  /// longer than 32 characters is dropped (the field is not sent).
   Besh24Config({
     required String baseUrl,
     required this.siteKey,
@@ -30,7 +34,13 @@ class Besh24Config {
     this.eventQueueTtl = const Duration(hours: 72),
     String source = 'app',
     String? lang,
-  })  : baseUrl = _stripTrailingSlashes(baseUrl),
+    String? appVersion,
+    String? appBuild,
+    String? platform,
+  })  : appVersion = _sanitizeTag(appVersion),
+        appBuild = _sanitizeTag(appBuild),
+        platform = _sanitizeTag((platform ?? _detectPlatform())?.toLowerCase()),
+        baseUrl = _stripTrailingSlashes(baseUrl),
         source = _sanitizeSource(source),
         lang = sanitizeLang(lang) {
     RangeError.checkValueInInterval(eventQueueLimit, 1, 500, 'eventQueueLimit');
@@ -79,6 +89,18 @@ class Besh24Config {
   /// supported by [Besh24Client.search]/[Besh24Client.searchInstant].
   final String lang;
 
+  /// Version of the host application (e.g. `2.4.1`), sent as `app_version` in
+  /// every tracking event. The SDK does not read it itself; `null` omits it.
+  final String? appVersion;
+
+  /// Build number of the host application (e.g. `317`), sent as `app_build` in
+  /// every tracking event. `null` omits it.
+  final String? appBuild;
+
+  /// Lower-case platform name, sent as `platform` in every tracking event.
+  /// Detected as `ios`/`android` when not passed; `null` (web, desktop) omits it.
+  final String? platform;
+
   /// Persist tracking events and retry delivery. Defaults to true.
   final bool offlineEventQueue;
 
@@ -90,6 +112,21 @@ class Besh24Config {
 
   static String _stripTrailingSlashes(String url) =>
       url.replaceFirst(RegExp(r'/+$'), '');
+
+  static String? _sanitizeTag(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty || trimmed.length > 32 ? null : trimmed;
+  }
+
+  static String? _detectPlatform() {
+    // In a browser `defaultTargetPlatform` reports the host OS, not the app.
+    if (kIsWeb) return null;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+  }
 
   static String _sanitizeSource(String source) {
     final trimmed = source.trim();

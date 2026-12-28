@@ -208,6 +208,9 @@ class Besh24Client {
       repository: TrackingRepositoryImpl(remote, queue: _eventQueue),
       clock: _clock,
       uuid: _uuid,
+      appVersion: config.appVersion,
+      appBuild: config.appBuild,
+      platform: config.platform,
     );
     _setProfileUseCase = SetProfile(ProfileRepositoryImpl(remote));
     final recommendationRepo = RecommendationRepositoryImpl(remote);

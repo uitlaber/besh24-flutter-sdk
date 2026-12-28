@@ -62,7 +62,8 @@ Internal layers (`src/data`, `src/domain/usecases`, …) are not exported.
 ## Configuration — `Besh24Config`
 
 `baseUrl` (required), `shopKey?`, `defaultCityId = '1'`, `timeout = 10s`,
-`sessionIdleTimeout = 30m`, `sendCookies = true`, `source = 'app'`.
+`sessionIdleTimeout = 30m`, `sendCookies = true`, `source = 'app'`, `appVersion?`, `appBuild?`,
+`platform?` (detected as `ios`/`android`, not on web).
 
 ## Infrastructure interfaces (injectable)
 
