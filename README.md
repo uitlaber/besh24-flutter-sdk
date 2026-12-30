@@ -142,6 +142,31 @@ await client.registerPushToken(token: fcmToken, platform: 'android');
 await client.unregisterPushToken(fcmToken);
 ```
 
+## App version
+
+Pass the version of your app so that events can be told apart by release. The
+SDK has no dependency for reading it; with
+[`package_info_plus`](https://pub.dev/packages/package_info_plus) added to your
+app:
+
+```dart
+import 'package:package_info_plus/package_info_plus.dart';
+
+final info = await PackageInfo.fromPlatform();
+
+await client.init(Besh24Config(
+  baseUrl: 'https://besh24.example.com/api/v1',
+  siteKey: siteKey,
+  appVersion: info.version, // sent as app_version, e.g. '2.4.1'
+  appBuild: info.buildNumber, // sent as app_build, e.g. '317'
+  // platform: 'ios' | 'android' is detected automatically.
+));
+```
+
+The three fields go into every `POST /events` event and are fixed when the event
+is created: an event queued offline before an app update keeps the old version.
+Blank values and values longer than 32 characters are omitted.
+
 ## Offline tracking
 
 Tracking methods return `Future<Result<void>>`. With the queue enabled, `Ok` means the SDK
@@ -224,6 +249,9 @@ event payload shapes.
 | `siteKey` | — (required) | Tenant key, sent as `X-Besh24-Site-Key` on every request. |
 | `defaultCityId` | `'1'` | City used when a call omits `cityId`. |
 | `source` | `'app'` | Analytics channel stamped on every event/query. |
+| `appVersion` | — | App version, sent as `app_version` with every event. |
+| `appBuild` | — | App build number, sent as `app_build` with every event. |
+| `platform` | auto | `ios`/`android`, sent as `platform` with every event; not detected on web. |
 | `lang` | `'ru'` | Search language (`ru`/`kk`), sent as `lang` on `search`/`searchInstant`; overridable per call. |
 | `timeout` | `10s` | Per-request network timeout. |
 | `sessionIdleTimeout` | `30m` | Idle window before the session id rotates. |

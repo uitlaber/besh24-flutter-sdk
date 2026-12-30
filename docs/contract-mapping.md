@@ -25,6 +25,9 @@ Batch body: `{ "events": [ <event> ] }` → **202**. Every event object:
   "city_id": "<resolved city>",           // omitted when absent
   "ts": "2026-07-14T09:30:15.250Z",        // UTC ISO-8601, trailing Z
   "source": "app",                         // Besh24Config.source
+  "app_version": "2.4.1",                  // Besh24Config.appVersion, omitted when absent
+  "app_build": "317",                      // Besh24Config.appBuild, omitted when absent
+  "platform": "ios",                       // Besh24Config.platform, omitted when absent
   "payload": { /* per type, see below */ }
 }
 ```

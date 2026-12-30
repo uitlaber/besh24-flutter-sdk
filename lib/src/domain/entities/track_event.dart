@@ -104,6 +104,9 @@ class TrackEvent {
     required this.payload,
     this.userId,
     this.cityId,
+    this.appVersion,
+    this.appBuild,
+    this.platform,
   });
 
   /// UUID v4 uniquely identifying this event.
@@ -132,4 +135,13 @@ class TrackEvent {
 
   /// City context id, if known.
   final String? cityId;
+
+  /// Host application version at the moment the event was created.
+  final String? appVersion;
+
+  /// Host application build number at the moment the event was created.
+  final String? appBuild;
+
+  /// Platform name (`ios`, `android`, …).
+  final String? platform;
 }

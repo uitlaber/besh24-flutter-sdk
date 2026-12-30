@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## 0.17.0 — 2026-12-28
+
+- Tracking events (`POST /events`) carry the optional top-level fields
+  `app_version`, `app_build` and `platform`.
+- Added optional `Besh24Config.appVersion`, `appBuild` and `platform`. Existing
+  initialization code compiles unchanged. The SDK does not read the app version
+  itself — pass it from the app. `platform` is detected as `ios`/`android` when
+  omitted (never on web); an explicit value wins. Blank values and values longer
+  than 32 characters are not sent; the event itself is still delivered.
+- The fields are stamped when the event is created and stored with it in the
+  offline queue, so an event delivered after an app update keeps the old
+  version. Events queued by 0.16.0 are delivered unchanged, without the fields.
+
 ## 0.16.0 — 2026-12-21
 
 - Added `client.logout()` (`Future<Result<void>>`): call it when the storefront
